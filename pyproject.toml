@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "regabl"
+version = "0.1.0"
+dependencies = ["torch", "numpy", "pandas", "scikit-learn", "openml", "pyyaml", "matplotlib", "pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
