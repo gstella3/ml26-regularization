@@ -3,8 +3,8 @@
 Ablation dei regolarizzatori per MLP su dati tabulari (progetto ML 2026), a partire da
 Kadra et al., *Well-tuned Simple Nets Excel on Tabular Datasets*, NeurIPS 2021.
 
-> **Stato:** c'e' solo una demo per provare l'ambiente (MLP sul dataset `digits`).
-> Il codice degli esperimenti non e' ancora scritto.
+Stato dei lavori e documentazione tecnica: [docs/README.md](docs/README.md).
+Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
 
 ## 1. Struttura
 
@@ -12,15 +12,19 @@ Kadra et al., *Well-tuned Simple Nets Excel on Tabular Datasets*, NeurIPS 2021.
     ├── pyproject.toml                nome del pacchetto e dipendenze
     ├── hyperparameters-setting.yaml  griglie e range esplorati (da compilare)
     ├── src/regabl/                   codice importabile (la logica sta qui)
+    │   ├── data.py                   OpenML, split, preprocessing
     │   └── demo.py                   demo
     ├── scripts/
+    │   ├── make_splits.py            crea splits/ (una volta sola)
     │   └── run_experiments.py        unico punto di ingresso per i run
+    ├── splits/                       assegnazione degli esempi alle 5 parti (in Git)
+    ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
     │   └── colab_runner.ipynb        solo per avviare i run su Colab
     ├── tests/                        test con pytest
     └── results/                      risultati (results/raw/ non va in Git)
 
-Moduli previsti in `src/regabl/` (non ancora creati): `data.py`, `model.py`,
+Moduli previsti in `src/regabl/` (non ancora creati): `model.py`,
 `regularizers.py`, `train.py`, `search.py`, `analysis.py`.
 
 Regole:
@@ -29,11 +33,17 @@ Regole:
 - nessun percorso personale nel codice: si passa tutto da argomenti;
 - nessun `google.colab` in `src/` o `scripts/`.
 
+### Dati
+
+Interfaccia e preprocessing: [docs/data.md](docs/data.md). `load_fold` richiede i file in
+`splits/`. Se mancano: `python scripts/make_splits.py`, poi commit. Non rigenerarli dopo
+l'inizio degli esperimenti.
+
 ## 2. Esecuzione in locale (Linux)
 
 Prima volta:
 
-    git clone https://github.com/ORGANIZZAZIONE/ml26-regularization.git
+    git clone https://github.com/gstella3/ml26-regularization.git
     cd ml26-regularization
     python3 -m venv .venv
     source .venv/bin/activate
@@ -47,6 +57,7 @@ Ogni volta:
     source .venv/bin/activate
     python scripts/run_experiments.py
     pytest
+    RUN_OPENML_TESTS=1 pytest tests/test_data.py    # dati veri, scarica da OpenML
 
 Opzioni dello script (demo):
 
@@ -57,7 +68,7 @@ Opzioni dello script (demo):
 | `--out CARTELLA` | dove salvare i JSON | `results/raw` |
 | `--device cpu` / `cuda` | dispositivo | `cuda` se disponibile |
 
-I turni gia' salvati vengono saltati, **anche se si cambiano opzioni o codice**.
+I turni già salvati vengono saltati, **anche se si cambiano opzioni o codice**.
 Per rifarli usare un'altra cartella `--out` o cancellare i file.
 
 In VS Code: `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv`.
@@ -68,11 +79,14 @@ Colab scarica il codice **da GitHub**: prima fare commit e push.
 
 ### 3.1 Preparazione (una volta)
 
-1. Repository privato in un'organizzazione GitHub di cui entrambi sono membri.
-2. In `notebooks/colab_runner.ipynb` impostare `OWNER` con il nome dell'organizzazione.
-3. Ognuno crea il **proprio** token: GitHub → Settings → Developer settings →
-   Fine-grained tokens; *Resource owner* = organizzazione, solo questo repository,
+1. In `notebooks/colab_runner.ipynb`, `OWNER` è l'account o l'organizzazione che ospita il
+   repository (privato); oggi `gstella3`.
+2. Ognuno crea il **proprio** token: GitHub → Settings → Developer settings →
+   Fine-grained tokens; *Resource owner* = `OWNER`, solo questo repository,
    *Contents: Read-only*, con scadenza.
+
+Un token fine-grained non permette a un collaboratore di accedere al repository personale
+di un altro: in quel caso serve spostare il repository in un'organizzazione.
 
 Il token non va mai scritto in codice, notebook, file del repository o chat.
 
@@ -93,7 +107,7 @@ Il token non va mai scritto in codice, notebook, file del repository o chat.
    che compare.
 
 Il codice gira sul server di Colab, non sul portatile. Il supporto a Google Drive
-nell'estensione e' recente: verificare con un file di prova.
+nell'estensione è recente: verificare con un file di prova.
 
 ### 3.4 Dove finiscono i risultati
 
