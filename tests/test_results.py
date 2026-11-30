@@ -1,0 +1,118 @@
+import pytest
+
+from regabl import results as res
+
+PARAMS = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-3, "units": 64,
+          "dropout": None, "mixup_alpha": None}
+METRICS = {"bacc": 0.8, "loss": 0.4}
+
+
+def record(config="B1", phase="search", seed=100, **params):
+    values = {**PARAMS, **params}
+    kwargs = {"test": METRICS} if phase == "final" else {"val": METRICS}
+    return res.make_record("credit-g", config, 0, phase, seed, values, METRICS,
+                           seconds=1.5, device="cpu", commit="abc", **kwargs)
+
+
+def test_roundtrip_and_done_keys(tmp_path):
+    first = record()
+    path = res.append_record(tmp_path, first)
+    assert path == tmp_path / "raw" / "credit-g" / "B1" / "fold0.jsonl"
+    assert res.read_records(path) == [first]
+    key = res.run_key("search", 100, PARAMS)
+    assert res.done_keys(tmp_path, "credit-g", "B1", 0) == {key}
+    assert res.done_keys(tmp_path, "credit-g", "B1", 1) == set()
+
+
+def test_duplicate_run_keeps_last(tmp_path):
+    res.append_record(tmp_path, record())
+    newer = record()
+    newer["seconds"] = 9.0
+    path = res.append_record(tmp_path, newer)
+    assert res.read_records(path) == [newer]
+
+
+def test_truncated_line_is_skipped(tmp_path):
+    path = res.append_record(tmp_path, record())
+    with open(path, "a") as handle:
+        handle.write('{"schema": 1, "data')  # interrupted write
+    res.append_record(tmp_path, record(lr=0.1))
+    with pytest.warns(UserWarning):
+        rows = res.read_records(path)
+    assert [r["params"]["lr"] for r in rows] == [0.03, 0.1]
+
+
+@pytest.mark.parametrize("config, params", [
+    ("B1", {"dropout": 0.2}),
+    ("B1+DO", {}),
+    ("B1+MU", {}),
+    ("B0", {}),
+    ("CT", {"dropout": 0.2, "mixup_alpha": 0.2, "weight_decay": 0}),
+    ("CT-L2", {"dropout": 0.2, "mixup_alpha": 0.2}),
+    ("CT-DO", {"dropout": 0.2, "mixup_alpha": 0.2}),
+])
+def test_inconsistent_params_rejected(config, params):
+    with pytest.raises(ValueError):
+        record(config, **params)
+
+
+def test_every_config_has_valid_params():
+    for config in res.CONFIGS:
+        active = res.config_regularizers(config)
+        record(config,
+               weight_decay=0 if config.startswith("B0") or config == "CT-L2" else 1e-3,
+               dropout=0.2 if "DO" in active else None,
+               mixup_alpha=0.2 if "MU" in active else None)
+
+
+def test_phase_rules():
+    assert record(phase="final", seed=0)["val"] is None
+    assert record()["test"] is None
+    with pytest.raises(ValueError):
+        record(phase="search", seed=0)
+    with pytest.raises(ValueError):  # test metrics during selection
+        res.make_record("credit-g", "B1", 0, "search", 100, PARAMS, METRICS,
+                        val=METRICS, test=METRICS, seconds=1, device="cpu")
+
+
+def test_percent_rejected_and_nan_loss_stored_as_none():
+    with pytest.raises(ValueError):
+        res.make_record("credit-g", "B1", 0, "search", 100, PARAMS,
+                        {"bacc": 80.0, "loss": 0.4}, val=METRICS,
+                        seconds=1, device="cpu")
+    diverged = res.make_record("credit-g", "B1", 0, "search", 100, PARAMS,
+                               {"bacc": 0.5, "loss": float("nan")}, val=METRICS,
+                               seconds=1, device="cpu", commit="abc")
+    assert diverged["train"]["loss"] is None
+
+
+def test_b0_reuses_search_runs_of_b1(tmp_path):
+    res.append_record(tmp_path, record(weight_decay=0))
+    res.append_record(tmp_path, record(weight_decay=1e-3))
+    res.append_record(tmp_path, record(phase="rerun", seed=101, weight_decay=0))
+    res.append_record(tmp_path, record("B0", phase="rerun", seed=102, weight_decay=0))
+    res.append_record(tmp_path, record("B0", phase="final", seed=0, weight_decay=0))
+    rows = res.load_selection_rows(tmp_path, "credit-g", "B0", 0)
+    assert sorted((r["phase"], r["seed"]) for r in rows) == [
+        ("rerun", 102), ("search", 100)]
+    assert all(r["config"] == "B0" and r["params"]["weight_decay"] == 0 for r in rows)
+
+
+def test_load_all(tmp_path):
+    assert res.load_all(tmp_path).empty
+    res.append_record(tmp_path, record())
+    res.append_record(tmp_path, record(phase="final", seed=0))
+    table = res.load_all(tmp_path)
+    assert len(table) == 2
+    assert table.set_index("phase").loc["final", "test_bacc"] == 0.8
+
+
+def test_curves(tmp_path):
+    history = {name: [0.5, 0.4] for name in res.CURVE_KEYS}
+    res.append_curve(tmp_path, record(), history)
+    (row,) = res.read_curves(tmp_path, "credit-g", "B1", 0)
+    assert row["val_loss"] == [0.5, 0.4]
+    with pytest.raises(ValueError):
+        res.append_curve(tmp_path, record(), {**history, "val_loss": [0.1]})
+    with pytest.raises(ValueError):
+        res.append_curve(tmp_path, record(phase="final", seed=0), history)

@@ -1,12 +1,13 @@
 # Documentazione tecnica
 
-Indice e stato dei lavori. Ultimo aggiornamento: 29/11/2026.
+Indice e stato dei lavori. Ultimo aggiornamento: 30/11/2026.
 
 | Documento | Contenuto | Stato |
 | --- | --- | --- |
 | [proposal.md](proposal.md) | disegno sperimentale, ipotesi, protocollo | proposta, con punti da confermare |
 | [decisions.md](decisions.md) | scelte, punti aperti, uso di LLM | da tenere aggiornato |
 | [data.md](data.md) | `src/regabl/data.py` | implementato e testato |
+| [results.md](results.md) | `src/regabl/results.py`: formato dei risultati | implementato e testato |
 | model.md | rete e training | da scrivere (codice mancante) |
 | regularizers.md | regolarizzatori | da scrivere (codice mancante) |
 | search.md | grid search e protocollo dei run | da scrivere (codice mancante) |
