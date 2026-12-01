@@ -13,6 +13,8 @@ Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
     ├── hyperparameters-setting.yaml  griglie e range esplorati (da compilare)
     ├── src/regabl/                   codice importabile (la logica sta qui)
     │   ├── data.py                   OpenML, split, preprocessing
+    │   ├── experiments.py            disegno degli esperimenti (si cambia qui)
+    │   ├── results.py                scrittura e lettura dei risultati
     │   └── demo.py                   demo
     ├── scripts/
     │   ├── make_splits.py            crea splits/ (una volta sola)
@@ -32,6 +34,10 @@ Regole:
 - la logica sta in `src/`; script e notebook la richiamano soltanto;
 - nessun percorso personale nel codice: si passa tutto da argomenti;
 - nessun `google.colab` in `src/` o `scripts/`.
+
+### Risultati
+
+Formato e funzioni: [docs/results.md](docs/results.md).
 
 ### Dati
 

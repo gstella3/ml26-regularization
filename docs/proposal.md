@@ -1,6 +1,6 @@
 # Ablation dei regolarizzatori per MLP su dati tabulari
 
-> Ultimo aggiornamento: 29/11/2026. Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
+> Ultimo aggiornamento: 30/11/2026. Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
 >
 > I punti marcati **[DA CONFERMARE]** o **[DA COMPLETARE]** vanno chiusi prima del commit che congela ipotesi e codice di analisi.
 
@@ -274,14 +274,19 @@ Con due account Colab in parallelo il tempo si dimezza circa. Per reti così pic
 3. un solo valore di α per Mix-Up;
 4. rinuncia agli esperimenti 2-6 rispetto a B1 (restano 2b-6b, con la griglia a λ = 0).
 
-**Calendario proposto [DA CONFERMARE]** (la deadline esatta è su Moodle e Teams; la consegna è circa una settimana prima della presentazione di metà dicembre):
+**Deadline: lunedì 14 dicembre 2026 alle 9:00.**
+
+**Calendario proposto [DA CONFERMARE]:**
 
 | Date | Lavoro |
 | :-- | :-- |
-| 27-28 novembre | codice, controlli di correttezza, benchmark |
-| 29 novembre | verifica delle definizioni, commit di congelamento |
-| 30 novembre - 3 dicembre | esperimenti 1-7 (con 2b-6b), poi 8-13 |
-| 4-6 dicembre | analisi, grafici, poster, pacchetto di consegna |
+| 30 novembre - 3 dicembre | modello, training, regolarizzatori, grid search; codice di analisi |
+| 4 dicembre | controlli di correttezza, benchmark, pilota, eventuali tagli |
+| 5 dicembre | verifica delle definizioni, commit di congelamento |
+| 5-9 dicembre | esperimenti 1-7 (con 2b-6b), poi 8-13 |
+| 9-10 dicembre | analisi e grafici |
+| 10-12 dicembre | poster |
+| 13 dicembre | pacchetto di consegna, dichiarazione LLM, controllo finale e invio |
 
 ## Limiti e lavoro futuro
 
