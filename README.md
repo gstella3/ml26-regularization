@@ -13,6 +13,7 @@ Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
     ├── hyperparameters-setting.yaml  griglie e range esplorati (da compilare)
     ├── src/regabl/                   codice importabile (la logica sta qui)
     │   ├── data.py                   OpenML, split, preprocessing
+    │   ├── experiments.py            disegno degli esperimenti (si cambia qui)
     │   ├── results.py                scrittura e lettura dei risultati
     │   └── demo.py                   demo
     ├── scripts/

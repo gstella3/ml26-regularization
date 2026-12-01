@@ -1,5 +1,6 @@
 import pytest
 
+from regabl import experiments as exp
 from regabl import results as res
 
 PARAMS = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-3, "units": 64,
@@ -57,12 +58,34 @@ def test_inconsistent_params_rejected(config, params):
 
 
 def test_every_config_has_valid_params():
-    for config in res.CONFIGS:
-        active = res.config_regularizers(config)
+    assert len(exp.CONFIGS) == 19
+    for config, (active, decay_rule) in exp.CONFIGS.items():
         record(config,
-               weight_decay=0 if config.startswith("B0") or config == "CT-L2" else 1e-3,
+               weight_decay=0 if decay_rule == "zero" else 1e-3,
                dropout=0.2 if "DO" in active else None,
                mixup_alpha=0.2 if "MU" in active else None)
+
+
+def test_design_can_change_without_touching_results(tmp_path, monkeypatch):
+    res.append_record(tmp_path, record())
+    old_keys = res.done_keys(tmp_path, "credit-g", "B1", 0)
+    # a new regularizer with its own parameter, and a new configuration
+    monkeypatch.setitem(exp.REGULARIZERS, "CM", "cutmix_alpha")
+    monkeypatch.setattr(exp, "PARAM_NAMES", exp.PARAM_NAMES + ("cutmix_alpha",))
+    monkeypatch.setitem(exp.CONFIGS, "B1+CM", (frozenset(["CM"]), "any"))
+    new = record("B1+CM", cutmix_alpha=1.0)
+    res.append_record(tmp_path, new)
+    # runs saved before the change are still recognised
+    assert res.run_key("search", 100, {**PARAMS, "cutmix_alpha": None}) in old_keys
+    assert set(res.load_all(tmp_path)["config"]) == {"B1", "B1+CM"}
+
+
+def test_extra_metrics_are_kept(tmp_path):
+    extra = {**METRICS, "accuracy": 0.9}
+    row = res.make_record("credit-g", "B1", 0, "search", 100, PARAMS, extra,
+                          val=extra, seconds=1, device="cpu", commit="abc")
+    res.append_record(tmp_path, row)
+    assert res.load_all(tmp_path).loc[0, "val_accuracy"] == 0.9
 
 
 def test_phase_rules():
