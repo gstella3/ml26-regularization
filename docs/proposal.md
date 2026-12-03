@@ -229,7 +229,7 @@ Il cocktail del paper ha 13 regolarizzatori e il nostro 6: su quella colonna il 
 
 Questi valori entrano nella tabella principale come riferimento allo stato dell'arte; non li rieseguiamo.
 
-Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è un confronto diretto. Come riferimento si usa la frequenza con cui la ricerca del paper sceglie ciascun regolarizzatore: dalla Figura 3 SE 72,5%, BN 62,5%, WD 57,5%, DO 35%; SWA e Mix-Up non compaiono lì (solo ingredienti ≥ 30%) e si leggono dalla Figura 6 (circa 9 dataset su 40 ciascuno, lettura approssimata).
+Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è un confronto diretto. Come riferimento si usa la frequenza con cui la ricerca del paper sceglie ciascun regolarizzatore: dalla Figura 3 SE 72,5%, BN 62,5%, WD 57,5%, DO 35%; SWA e Mix-Up non compaiono lì (solo ingredienti ≥ 30%): dalla Figura 6, 9 dataset su 40 ciascuno (22,5%, letti dalle barre).
 
 ## Grafici
 
@@ -313,7 +313,7 @@ Con due account Colab in parallelo il tempo si dimezza circa. Per reti così pic
 
 **[DA COMPLETARE]** Per la consegna servono anche volume e pagine di ogni voce, con numerazione richiamata nel testo.
 
-1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. NeurIPS 2021. arXiv:2106.11189. Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets
+1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. Advances in Neural Information Processing Systems 34 (NeurIPS 2021), pp. 23928-23941, 2021. Versione usata: arXiv:2106.11189v2 (5 novembre 2021). Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets
 2. Srivastava, N. et al. *Dropout: A Simple Way to Prevent Neural Networks from Overfitting*. JMLR 15, 2014.
 3. Ioffe, S., Szegedy, C. *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift*. ICML 2015. arXiv:1502.03167.
 4. Loshchilov, I., Hutter, F. *SGDR: Stochastic Gradient Descent with Warm Restarts*. ICLR 2017. arXiv:1608.03983.

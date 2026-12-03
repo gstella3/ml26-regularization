@@ -1,6 +1,6 @@
 # Documentazione tecnica
 
-Indice e stato dei lavori. Ultimo aggiornamento: 01/12/2026.
+Indice e stato dei lavori. Ultimo aggiornamento: 03/12/2026.
 
 | Documento | Contenuto | Stato |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Indice e stato dei lavori. Ultimo aggiornamento: 01/12/2026.
 | model.md | rete e training | da scrivere (codice mancante) |
 | regularizers.md | regolarizzatori | da scrivere (codice mancante) |
 | search.md | grid search e protocollo dei run | da scrivere (codice mancante) |
-| analysis.md | metriche, intervalli, confronti, grafici | da scrivere (codice mancante) |
+| [analysis.md](analysis.md) | `selection.py`, `paper.py`, `analysis.py`, `figures.py`: confronti, ipotesi, figure | implementato; test delle figure da eseguire sul portatile |
 
 `reference/` contiene la specifica di consegna e l'estratto del paper: non si modificano.
 

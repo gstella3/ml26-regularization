@@ -15,10 +15,15 @@ Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
     │   ├── data.py                   OpenML, split, preprocessing
     │   ├── experiments.py            disegno degli esperimenti (si cambia qui)
     │   ├── results.py                scrittura e lettura dei risultati
+    │   ├── selection.py              scelta della combinazione vincente
+    │   ├── analysis.py               confronti, intervalli, ipotesi
+    │   ├── figures.py                tabella principale e grafici
+    │   ├── paper.py                  numeri del paper (da verificare)
     │   └── demo.py                   demo
     ├── scripts/
     │   ├── make_splits.py            crea splits/ (una volta sola)
-    │   └── run_experiments.py        unico punto di ingresso per i run
+    │   ├── run_experiments.py        unico punto di ingresso per i run
+    │   └── run_analysis.py           tabelle e confronti dai risultati
     ├── splits/                       assegnazione degli esempi alle 5 parti (in Git)
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
@@ -27,7 +32,7 @@ Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
     └── results/                      risultati (results/raw/ non va in Git)
 
 Moduli previsti in `src/regabl/` (non ancora creati): `model.py`,
-`regularizers.py`, `train.py`, `search.py`, `analysis.py`.
+`regularizers.py`, `train.py`, `search.py`.
 
 Regole:
 
