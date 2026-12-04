@@ -1,6 +1,6 @@
 # Registro delle decisioni
 
-Scelte del progetto e uso di LLM. Ultimo aggiornamento: 01/12/2026.
+Scelte del progetto e uso di LLM. Ultimo aggiornamento: 04/12/2026.
 
 Per ogni scelta: data, cosa, perché. Non cancellare le voci superate: aggiungerne una nuova.
 In caso di conflitto con `proposal.md` vale questo registro.
@@ -17,6 +17,16 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 30/11 | Risultati in JSON Lines, un file per (dataset, config, turno): [results.md](results.md) | meno file di un JSON per run, ripresa semplice |
 | 30/11 | Deadline: 14 dicembre 2026 alle 9:00 | data aggiornata dal corso |
 | 01/12 | Disegno degli esperimenti in `experiments.py`, separato dal formato dei risultati | poter cambiare gli esperimenti senza toccare `results.py` |
+| 04/12 | Tolta l'ipotesi H3: gli esperimenti 8-13 (leave-one-out) restano e si riportano come stime con intervallo al 95%, senza verdetto | con test di circa 200 esempi (credit-g, cnae-9) l'intervallo è più largo del margine di ±2: H3 sarebbe risultata quasi sempre inconcludente |
+| 04/12 | H1 su SWA: si prevede che il crollo del paper **non** si ripeta; esito separato per ciascun effetto | nel paper SWA dà 2,57 su un dataset binario (sotto il 50% di un classificatore costante); con la previsione precedente H1 contraddiceva H2, perché il cocktail ha sempre SWA acceso |
+| 04/12 | MLP con 6 livelli nascosti (invece di 3) e inizializzazione He | capacità più vicina al paper; con l'inizializzazione di default e SGD una rete a 6 livelli non impara (prova su `digits`) |
+| 04/12 | Nuova configurazione B0+WD (λ > 0): l'effetto di L2 è (B0+WD) − B0 | come per gli altri regolarizzatori e per la colonna WD del paper; riusa la ricerca di B1, +280 addestramenti. Da implementare in `experiments.py` e `results.py` |
+| 04/12 | XGBoost rieseguito con il nostro protocollo (18 combinazioni, stessi turni) | confronto con il nostro MLP sugli stessi test; quello del paper usa un'altra split |
+| 04/12 | Disegno completo, eseguito in parallelo; nessun taglio che tolga la model selection a una configurazione | ogni modello confrontato ha la propria selezione sulla validazione, come nel paper; con più processi il tempo stimato è 3-5 h |
+| 04/12 | Ipotesi riformulate come risultati del paper da verificare (Tabelle 2 e 11), senza previsioni nostre. H1: i tre effetti forti della Tabella 11 (Mix-Up su cnae-9, SWA su mfeat-factors e su cnae-9) risultano rilevanti con lo stesso segno. H2: il guadagno del cocktail su B0 è rilevante e positivo su cnae-9 e trascurabile su phoneme, come nel paper. Sostituisce la voce su H1 qui sopra | gli studenti non vogliono previsioni prima di misurare; la specifica del corso chiede comunque di formulare un'ipotesi; fissare affermazione e regola prima dei risultati evita di scegliere dopo cosa riportare |
+| 04/12 | Verdetto solo per H1 e H2; gli altri confronti sono esplorativi (stime con intervallo al 95%) | 22 intervalli per dataset: circa uno può escludere lo zero per caso |
+| 04/12 | Pilota e controlli di correttezza solo su `fake_fold` e `digits`; niente MONK | prima del congelamento non si guarda nessun risultato sui 4 dataset, perché la validazione di un turno è il test di un altro |
+| 04/12 | Loss pesata: peso di classe × cross-entropy per esempio, media sul numero di esempi; spareggio di XGBoost con la log-loss pesata; i run divergenti non si scelgono mai | definizioni che mancavano; stessa regola per tutti i modelli |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -38,6 +48,17 @@ Claude (Anthropic) è stato usato per:
 - codice della demo (`demo.py`, `run_experiments.py`, `test_split.py`);
 - `data.py`, `make_splits.py`, `test_data.py`;
 - `results.py`, `experiments.py`, `test_results.py`;
-- documentazione in `docs/` e `CLAUDE.md`, compreso il riordino del 29/11.
+- documentazione in `docs/` e `CLAUDE.md`, compreso il riordino del 29/11;
+- revisione critica del disegno sperimentale e proposte di soluzione (04/12, in chat; codice
+  solo come esempio: loss pesata e arrotondamento delle curve); trascrizione in `proposal.md`
+  e qui della rimozione di H3, decisa dagli studenti; misura dei tempi e prova
+  dell'inizializzazione a 6 livelli su un M2 (script fuori dal repository, dati casuali e
+  `digits`); aggiornamento di `proposal.md` e di questo registro con le scelte del 04/12
+  (H1, 6 livelli e He, B0+WD, XGBoost, disegno completo in parallelo), decise dagli studenti. Indicare quali osservazioni
+  vengono adottate.
+- rilettura dell'intera proposta (04/12, in chat) e applicazione delle correzioni scelte dagli
+  studenti: ipotesi senza previsioni, verdetto solo per H1 e H2, pilota senza MONK, loss
+  pesata, spareggi, run divergenti, riga PN/B0, riquadro di validazione nel poster, riferimenti
+  a XGBoost e He; prova di `MLPClassifier` a 6 livelli su `digits` (script fuori dal repository).
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

@@ -1,12 +1,12 @@
 # Ablation dei regolarizzatori per MLP su dati tabulari
 
-> Ultimo aggiornamento: 30/11/2026. Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
+> Ultimo aggiornamento: 04/12/2026. Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
 >
 > I punti marcati **[DA CONFERMARE]** o **[DA COMPLETARE]** vanno chiusi prima del commit che congela ipotesi e codice di analisi.
 
 ## Abstract
 
-Il progetto è un ablation study del paper *Well-tuned Simple Nets Excel on Tabular Datasets* (Kadra et al., NeurIPS 2021). Secondo il paper, un MLP con un "cocktail" di regolarizzatori scelto per ogni dataset batte XGBoost: su 40 dataset vince 26 volte, pareggia 2 e perde 12. Studiamo 6 regolarizzatori del cocktail (L2/weight decay, Dropout, Batch norm, Snapshot ensembles, SWA, Mix-Up) in tre modi: aggiunti uno alla volta, tutti insieme, e tolti uno alla volta dal cocktail. Usiamo 4 dataset OpenML del paper, con 5 split a rotazione e 5 seed. Gli effetti dei singoli regolarizzatori si confrontano con quelli della Tabella 11 del paper. Il leave-one-out è il contributo nuovo. I risultati sono presentati in un poster.
+Il progetto è un ablation study del paper *Well-tuned Simple Nets Excel on Tabular Datasets* (Kadra et al., NeurIPS 2021). Secondo il paper, un MLP con un "cocktail" di regolarizzatori scelto per ogni dataset batte XGBoost: su 40 dataset vince 26 volte, pareggia 2 e perde 12. Studiamo 6 regolarizzatori del cocktail (L2/weight decay, Dropout, Batch norm, Snapshot ensembles, SWA, Mix-Up) in tre modi: aggiunti uno alla volta, tutti insieme, e tolti uno alla volta dal cocktail. Usiamo 4 dataset OpenML del paper, con 5 split a rotazione e 5 seed. Gli effetti dei singoli regolarizzatori si confrontano con quelli della Tabella 11 del paper. Il leave-one-out è il contributo nuovo. Come riferimento, XGBoost si riesegue con lo stesso protocollo. I risultati sono presentati in un poster.
 
 ## Contesto e motivazione
 
@@ -31,7 +31,7 @@ Per rispondere misuriamo, sempre con la stessa procedura:
 
 ## Ipotesi
 
-Le ipotesi sono fissate prima degli esperimenti. Un'ipotesi smentita è un risultato valido.
+Le ipotesi sono **risultati del paper che verifichiamo** (Tabelle 2 e 11), non previsioni nostre: sull'esito non facciamo previsioni. Sono fissate prima degli esperimenti insieme alla regola per leggerle, così l'esito non si sceglie dopo aver visto i risultati. Confermata, smentita o inconcludente: ogni esito è un risultato valido.
 
 Per ogni differenza di balanced accuracy, con il suo intervallo al 95%, si usa un margine di **±2 punti [DA CONFERMARE]**:
 
@@ -39,9 +39,11 @@ Per ogni differenza di balanced accuracy, con il suo intervallo al 95%, si usa u
 - **rilevante:** l'intervallo sta tutto sopra +2 o tutto sotto −2;
 - **inconcludente:** tutti gli altri casi.
 
-1. **H1 (replica).** Tra i regolarizzatori studiati, ritroviamo i tre effetti più forti della Tabella 11: SWA "crolla" su mfeat-factors e su cnae-9 (effetto ≤ −10 punti, intervallo che esclude lo zero) e Mix-Up migliora cnae-9 (effetto > 0, intervallo che esclude lo zero). La compatibilità dell'ampiezza si valuta a parte.
-2. **H2.** Il guadagno del cocktail rispetto alla rete senza regolarizzazione dipende dal dataset: rilevante su cnae-9, trascurabile su phoneme.
-3. **H3.** Togliere un solo regolarizzatore dal cocktail costa poco, perché gli altri compensano. Sulle 24 coppie dataset-componente: confermata se almeno 13 sono trascurabili, smentita se almeno 12 sono rilevanti, altrimenti inconcludente.
+1. **H1 (replica degli effetti forti).** Tra i regolarizzatori studiati, la Tabella 11 ha tre effetti oltre il rumore del paper: Mix-Up su cnae-9 (+6,94), SWA su mfeat-factors (−28,50) e SWA su cnae-9 (−37,50). Per ciascuno: **confermato** se il nostro effetto è rilevante con lo stesso segno del paper, **smentito** se è trascurabile o rilevante con segno opposto, altrimenti inconcludente. Esito separato per i tre effetti; l'ampiezza si confronta a parte (sezione "Come si confronta").
+2. **H2 (dipendenza dal dataset).** Nel paper il guadagno del cocktail sulla rete senza regolarizzazione è +8,33 su cnae-9 (oltre la soglia di rumore) e −0,89 su phoneme (dentro la soglia). Per il nostro cocktail rispetto a B0: su cnae-9 **confermata** se il guadagno è rilevante e positivo, **smentita** se è trascurabile o rilevante e negativo; su phoneme **confermata** se è trascurabile, **smentita** se è rilevante. Altrimenti inconcludente; esito separato per i due dataset.
+3. ~~**H3.** Togliere un solo regolarizzatore dal cocktail costa poco, perché gli altri compensano. Sulle 24 coppie dataset-componente: confermata se almeno 13 sono trascurabili, smentita se almeno 12 sono rilevanti, altrimenti inconcludente.~~ **Tolta il 04/12** ([decisions.md](decisions.md)): il leave-one-out si riporta come stima con intervallo, senza verdetto.
+
+Hanno un verdetto solo H1 e H2 (5 intervalli in tutto). Tutti gli altri confronti sono esplorativi: si riportano come stime con intervallo al 95%, senza verdetto. (Ipotesi riformulate il 04/12, prima degli esperimenti: [decisions.md](decisions.md).)
 
 ## Dataset
 
@@ -66,15 +68,18 @@ I dataset sono stati scelti conoscendo i risultati del paper: H1 riguarda quindi
 
 ### Modello e implementazione
 
-MLP feed-forward con 3 livelli nascosti, ReLU, uscita softmax, addestrato con SGD a mini-batch e momentum.
+MLP feed-forward con 6 livelli nascosti, ReLU, uscita softmax, addestrato con SGD a mini-batch e momentum. Sei livelli avvicinano la capacità della rete a quella del paper (9 livelli).
 
-- **Strumento [DA CONFERMARE]:** PyTorch, con l'inizializzazione di default.
+- **Strumento [DA CONFERMARE]:** PyTorch.
+- **Inizializzazione:** He (Kaiming normale per ReLU), bias a zero, per tutte le configurazioni. Con l'inizializzazione di default di PyTorch e SGD, una rete a 6 livelli senza batch norm non impara: in una prova su `digits` (04/12) resta al 10% di balanced accuracy di training dopo 105 epoche, mentre con He arriva al 99,8-100%. Il paper usa l'inizializzazione di default con AdamW.
 - **L2:** `weight_decay` di `torch.optim.SGD`, solo sui pesi (esclusi bias e parametri della batch norm). La penalità entra nella memoria del momentum e **non** equivale al weight decay disaccoppiato di AdamW usato dal paper.
-- **Controlli di correttezza:** overfitting su pochi esempi; confronto con `MLPClassifier` di scikit-learn a parità di impostazioni; benchmark MONK.
+- **Controlli di correttezza** (solo su `fake_fold` e su `digits` di scikit-learn, mai sui 4 dataset):
+  - overfitting su pochi esempi;
+  - B0 semplificato (learning rate costante, senza pesi di classe) contro `MLPClassifier` di scikit-learn su `digits`, con stessi livelli, unità, SGD con momentum, batch ed epoche: le balanced accuracy devono essere vicine (l'inizializzazione resta diversa). Prova del 04/12: `MLPClassifier` a 6 livelli su `digits` arriva al 100% sul training e al 96-98% sul test.
 
 ### Le due baseline
 
-- **B0, senza regolarizzazione** (λ = 0): corrisponde alla rete "PN" del paper ed è il riferimento per il confronto con il paper.
+- **B0, senza regolarizzazione** (λ = 0): ha il ruolo della rete "PN" del paper ed è il riferimento per il confronto con il paper. A differenza della PN, che non ha iperparametri tarati, B0 sceglie learning rate, momentum e unità in griglia.
 - **B1, baseline del corso** (MLP + momentum + L2 con λ scelto in griglia): è il riferimento "standard".
 
 B0 è un sottoinsieme della griglia di B1.
@@ -90,9 +95,9 @@ In totale 48 combinazioni per B1 e 12 per B0. Il paper cerca il weight decay fin
 
 Fissi per tutte le configurazioni:
 
-- **105 epoche con cosine annealing con restart** (cicli di 15, 30 e 60 epoche), come nel paper. È una deroga alla regola di non fissare le epoche in modo arbitrario: i cicli servono agli snapshot ensembles, e usarli per tutti evita di confondere lo scheduler con un regolarizzatore. Niente early stopping. La convergenza si controlla sulle curve; l'assenza di early stopping può far overfittare B0 e quindi gonfiare gli effetti dei regolarizzatori;
+- **105 epoche con cosine annealing con restart** (cicli di 15, 30 e 60 epoche), come nel paper. È una deroga alla regola di non fissare le epoche in modo arbitrario: i cicli servono agli snapshot ensembles, e usarli per tutti evita di confondere lo scheduler con un regolarizzatore. Niente early stopping: convergenza ed eventuale overfitting si controllano sulle curve;
 - **batch 128**, con shuffling a ogni epoca;
-- **cross-entropy pesata** con l'inverso della frequenza delle classi, come nel paper.
+- **cross-entropy pesata** con l'inverso della frequenza delle classi, come nel paper: per ogni esempio peso della sua classe × cross-entropy, poi media sul numero di esempi (non sulla somma dei pesi, come fa `CrossEntropyLoss(weight=…)` di PyTorch). La stessa definizione vale per training, Mix-Up, loss riportata e spareggi.
 
 ### Regolarizzatori
 
@@ -105,15 +110,15 @@ Fissi per tutte le configurazioni:
 | Stochastic weight averaging (SWA) | media i pesi lungo l'addestramento | nessuna |
 | Mix-Up (MU) | addestra su combinazioni di coppie di esempi e delle loro etichette | α 0,2 · 1,0 |
 
-**Perché questi 6.** Coprono le famiglie principali; includono i tre più scelti dalla ricerca del paper (SE 72,5%, BN 62,5%, WD 57,5%) e quelli con effetti molto forti sui nostri dataset (SWA, Mix-Up). Cut-Mix (40%) è più scelto di Dropout (35%) ma resta fuori per limitare il costo; nel paper non può essere attivo insieme a Mix-Up. Restano fuori anche skip connection, Shake-Shake, ShakeDrop, Lookahead, Cut-Out e FGSM.
+**Perché questi 6.** Coprono le famiglie principali; includono i tre più scelti dalla ricerca del paper (SE 72,5%, BN 62,5%, WD 57,5%) e quelli con gli effetti più forti nel paper sui nostri dataset (SWA, Mix-Up). Cut-Mix (40%) è più scelto di Dropout (35%) ma resta fuori per limitare il costo; nel paper non può essere attivo insieme a Mix-Up. Restano fuori anche skip connection, Shake-Shake, ShakeDrop, Lookahead, Cut-Out e FGSM.
 
 ### Definizioni da fissare
 
-Dove il paper lascia spazio a interpretazioni si segue il codice degli autori. Le definizioni qui sotto sono **proposte, non verificate su quel codice**: vanno controllate prima del commit, perché il risultato di H1 può dipendere da come è fatto SWA.
+Dove il paper lascia spazio a interpretazioni, le definizioni qui sotto sono **scelte nostre**, dichiarate e non verificate sul codice degli autori. L'esito di H1 su SWA dipende anche da come è definito SWA: lo si dichiara accanto al risultato.
 
 - **SWA [DA CONFERMARE]:** media di una copia dei pesi, presi a fine epoca dall'epoca 46 (inizio dell'ultimo ciclo); le statistiche della BN si ricalcolano con un passaggio sul training senza Mix-Up né Dropout.
 - **SE + SWA insieme [DA CONFERMARE]:** media delle probabilità dei tre snapshot, usando per il terzo i pesi mediati da SWA.
-- **Mix-Up:** γ ~ Beta(α, α); loss = γ · w(yᵢ) · CE(yᵢ) + (1 − γ) · w(yⱼ) · CE(yⱼ), con w il peso di classe.
+- **Mix-Up:** γ ~ Beta(α, α); la rete riceve x̃ = γ · xᵢ + (1 − γ) · xⱼ e la loss è γ · w(yᵢ) · CE(f(x̃), yᵢ) + (1 − γ) · w(yⱼ) · CE(f(x̃), yⱼ), con w il peso di classe, poi media sul numero di esempi come per la loss pesata.
 - **Dropout [DA CONFERMARE]:** solo sui livelli nascosti, non sull'input.
 
 ## Esperimenti
@@ -124,6 +129,7 @@ Ogni configurazione usa la griglia comune (η, momentum, unità), λ come indica
 | :-- | :-- | :-- | :-- | :-- |
 | 1 | B1 (baseline del corso) | tutti | 48 | 1.240 |
 | 1b | B0 (senza regolarizzazione) | 0 | 12, già in 1 | 280 |
+| 1c | B0 + L2 (λ sempre > 0) | > 0 | 36, già in 1 | 280 |
 | 2 | B1 + Dropout | tutti | 96 | 2.200 |
 | 3 | B1 + Batch norm | tutti | 48 | 1.240 |
 | 4 | B1 + Snapshot ensembles | tutti | 48 | 1.240 |
@@ -138,19 +144,21 @@ Ogni configurazione usa la griglia comune (η, momentum, unità), λ come indica
 | 12 | Cocktail − Mix-Up | > 0 | 72 | 1.720 |
 | 13 | Cocktail − L2 | 0 | 48 | 1.240 |
 
-Totale: **28.360 addestramenti** da 105 epoche (4 dataset × 5 turni), al massimo.
+Totale: **28.640 addestramenti** da 105 epoche (4 dataset × 5 turni), al massimo.
 
-**Riuso dei run.** SE e SWA, se SWA media solo una copia dei pesi, non cambiano l'ottimizzazione. La grid search degli esperimenti 4, 5, 10 e 11 può quindi leggere i run di 1 e 7: si scende a **20.680 addestramenti** (−27%).
+**Riuso dei run.** SE e SWA, se SWA media solo una copia dei pesi, non cambiano l'ottimizzazione. La grid search degli esperimenti 4, 5, 10 e 11 può quindi leggere i run di 1 e 7: si scende a **20.960 addestramenti** (−27%).
 
 ## Protocollo
 
 - **Split.** Ogni dataset si divide in 5 parti stratificate, assegnate una volta sola e salvate in file versionati. A turno, una parte fa da test, una da validazione e le altre 3 da training (60/20/20). Ogni esempio finisce nel test una sola volta.
 - **Metrica di selezione.** Balanced accuracy sulla validazione; a parità, la cross-entropy pesata di validazione. Per SE e SWA si valuta il predittore finale (ensemble o pesi mediati).
+- **Run divergenti** (loss non finita): restano registrati, non vengono mai scelti e si riporta quanti sono.
 - **Grid search (model selection).** In ogni turno:
   - si addestra ogni combinazione sul training (seed 100) e la si valuta sulla validazione;
   - le 3 migliori si riaddestrano con i seed 101-103;
-  - vince quella con la media migliore sui 4 seed. Con validazioni piccole (200 esempi su credit-g), un seed solo farebbe scegliere in parte il rumore.
-- **Griglie fisse.** Non si allargano guardando i risultati dei turni, perché la validazione di un turno è il test di un altro. Si riporta quante volte il valore vincente cade al bordo. Il pilota serve solo a controllare codice e tempi; usa dati che in altri turni sono test, e lo si dichiara.
+  - vince quella con la media migliore sui 4 seed. Con validazioni piccole (200 esempi su credit-g), un seed solo farebbe scegliere in parte il rumore;
+  - ogni configurazione fa la propria selezione: il riuso dei run (B0 e B0+WD da B1; SE e SWA dagli stessi addestramenti) riguarda solo gli addestramenti, mai le scelte.
+- **Griglie fisse.** Non si allargano guardando i risultati dei turni, perché la validazione di un turno è il test di un altro. Si riporta quante volte il valore vincente cade al bordo. Il pilota serve solo a controllare codice e tempi e non usa i 4 dataset: gira su `fake_fold` (dati casuali con le stesse dimensioni) e su `digits`. Così prima del congelamento non si guarda nessun risultato sui dati degli esperimenti.
 - **Stima finale (model assessment).** La combinazione vincente si riaddestra su training + validazione con i seed 0-4 e si valuta sul test, una volta sola. Il test non entra in nessuna scelta. La stima riguarda la procedura di selezione, non un singolo modello finale: gli iperparametri possono cambiare tra i turni.
 - **Cosa si riporta.** Balanced accuracy ed errore (1 − balanced accuracy) di:
   - **training** e **validazione** (run di selezione, addestrati sul solo training);
@@ -158,9 +166,10 @@ Totale: **28.360 addestramenti** da 105 epoche (4 dataset × 5 turni), al massim
 
   La variabilità si riporta separata: deviazione standard tra turni (sulle medie dei seed) e tra seed (media dei turni).
 - **Confronti.**
-  - Esperimenti 2b-6b e B1 contro B0 (confronto con il paper).
+  - Esperimenti 1c e 2b-6b contro B0 (confronto con il paper); B1 contro B0.
   - Esperimenti 2-6 contro B1.
   - Cocktail contro B0 e contro B1.
+  - Cocktail e B1 contro XGBoost rieseguito con il nostro protocollo (stessi turni e stessi test).
   - Esperimenti 8-13 contro il cocktail.
   - Per ogni turno si calcola la differenza di balanced accuracy di test, mediata sui seed; sulle 5 differenze si calcola un intervallo al 95% con il t corretto di Nadeau e Bengio (2003), con n_test / n_train = 0,25. La correzione è pensata per ricampionamenti ripetuti, e qui si usa come approssimazione.
 
@@ -174,13 +183,24 @@ Prima di lanciare gli esperimenti, ipotesi, definizioni e codice di analisi si c
 | :-- | :-- | :-- |
 | Dataset e metrica | task OpenML, balanced accuracy | uguale |
 | Proporzioni e loss | 60/20/20, cross-entropy pesata | uguale |
-| Rete | 9 livelli da 512 unità | 3 livelli da 64 o 256 unità |
+| Rete | 9 livelli da 512 unità | 6 livelli da 64 o 256 unità |
 | Ottimizzatore | AdamW, learning rate 1e-3 | SGD con momentum, learning rate in griglia |
+| Inizializzazione | default | He (necessaria con SGD a 6 livelli) |
+| Rete senza regolarizzazione | PN, nessun iperparametro tarato | B0, learning rate, momentum e unità in griglia |
 | Tuning | BOHB | grid search |
 | Split | una sola | 5 a rotazione, 5 seed |
 | Cocktail | 13 regolarizzatori, scelti per dataset | 6, sempre tutti accesi |
 
 Con rete, ottimizzatore e tuning diversi, i valori assoluti non devono coincidere. Si confrontano gli **effetti** rispetto alla rete senza regolarizzazione.
+
+| Cosa | Confrontabile con il paper? | Perché |
+| :-- | :-- | :-- |
+| Valori assoluti | no, solo come riferimento | rete, ottimizzatore, tuning e test diversi |
+| Segno degli effetti dei singoli | sì | è il confronto principale |
+| Ampiezza degli effetti | solo indicativa | rete diversa; il paper ha una sola split (vedi sotto) |
+| Cocktail | solo qualitativo | 6 regolarizzatori invece di 13, sempre accesi invece che scelti per dataset |
+| Leave-one-out | nessun dato nel paper | è il contributo nuovo |
+| XGBoost rieseguito | sì, con il nostro MLP (non con il paper) | stessi turni e stessi test |
 
 ### Gli effetti nel paper
 
@@ -201,20 +221,22 @@ Il paper usa una sola split, quindi anche i suoi numeri hanno un margine di erro
 | e.s. di una differenza | 5,1 | 1,6 | 1,0 | 3,3 |
 | soglia (2 e.s. della differenza) | 10,2 | 3,1 | 2,0 | 6,5 |
 
-Nella tabella degli effetti superano la soglia i tre di H1 (in grassetto; Mix-Up di poco) e il cocktail su cnae-9. Gli altri sono dentro il rumore del paper: non ritrovarli non lo smentisce, ritrovarli non lo conferma in modo forte.
+Nella tabella degli effetti superano la soglia i tre di H1 (in grassetto; Mix-Up di poco) e il cocktail su cnae-9 (H2). Gli altri sono dentro il rumore del paper: non ritrovarli non lo smentisce, ritrovarli non lo conferma in modo forte.
 
 Fuori dai regolarizzatori studiati ci sono effetti altrettanto grandi: su cnae-9, Cut-Mix (+7,87) e Shake-Shake (+7,41) superano Mix-Up.
+
+Nella Tabella 11 SWA dà anche 2,57 di balanced accuracy su skin-segmentation, che ha due classi: è sotto il 50% di un classificatore costante, e il testo del paper non lo commenta.
 
 ### Come si confronta
 
 Per ogni regolarizzatore e dataset:
 
-1. **Effetto nostro:** (B0 + regolarizzatore) − B0, con il suo intervallo al 95%. Per WD è B1 − B0.
+1. **Effetto nostro:** (B0 + regolarizzatore) − B0, con il suo intervallo al 95%. Per WD è (B0 + L2 con λ > 0) − B0 (esperimento 1c), come la colonna WD del paper, in cui il decay è sempre attivo; B1 − B0 resta il confronto tra la baseline del corso e la rete senza regolarizzazione.
 2. **Effetto del paper:** dalla tabella sopra.
 3. **Segno:** stesso segno o no.
 4. **Ampiezza:** compatibile se |effetto nostro − effetto del paper| ≤ 2·√(e.s.²_nostro + e.s.²_differenza del paper). Il nostro e.s. è la semiampiezza dell'intervallo al 95% divisa per 2,78 (t con 4 gradi di libertà).
 
-Esempio: su cnae-9 il nostro SWA perde 30 punti con e.s. 2. La differenza dal paper è 7,5 e la soglia è 2·√(2² + 3,3²) ≈ 7,7: il segno torna e l'ampiezza è compatibile, per poco.
+Esempio di calcolo (e.s. scelto solo per illustrare): con un nostro e.s. di 1,5 su cnae-9 la soglia è 2·√(1,5² + 3,3²) ≈ 7,2, quindi per Mix-Up (+6,94 nel paper) è compatibile un nostro effetto tra −0,3 e +14,2.
 
 Il cocktail del paper ha 13 regolarizzatori e il nostro 6: su quella colonna il confronto resta qualitativo.
 
@@ -227,7 +249,17 @@ Il cocktail del paper ha 13 regolarizzatori e il nostro 6: su quella colonna il 
 | mfeat-factors | 97,75 | 98,00 | 98,00 |
 | cnae-9 | 87,50 | 94,91 | 95,83 |
 
-Questi valori entrano nella tabella principale come riferimento allo stato dell'arte; non li rieseguiamo.
+Questi valori entrano nella tabella principale come riferimento allo stato dell'arte.
+
+**XGBoost con il nostro protocollo.** Perché il confronto con il nostro MLP avvenga sugli stessi test, XGBoost si riesegue anche così:
+
+- stessi 5 turni e stesso preprocessing (`load_fold`);
+- griglia: learning rate {0,03; 0,1; 0,3} × profondità massima {3; 6; 10} × alberi {100; 300}, cioè 18 combinazioni;
+- pesi di classe come `sample_weight`, come la cross-entropy pesata;
+- scelta sulla balanced accuracy di validazione (a parità, la log-loss pesata di validazione, come per l'MLP), riaddestramento su training + validazione, un run sul test per turno (senza sottocampionamento XGBoost è deterministico);
+- risultati in un file separato, perché `results.py` descrive solo l'MLP.
+
+Bastano pochi minuti su CPU. La griglia è molto più piccola dello spazio cercato dal paper con BOHB: lo si dichiara. In tabella compaiono due righe: XGBoost del paper (una sola split) e XGBoost nostro (5 turni).
 
 Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è un confronto diretto. Come riferimento si usa la frequenza con cui la ricerca del paper sceglie ciascun regolarizzatore: dalla Figura 3 SE 72,5%, BN 62,5%, WD 57,5%, DO 35%; SWA e Mix-Up non compaiono lì (solo ingredienti ≥ 30%) e si leggono dalla Figura 6 (circa 9 dataset su 40 ciascuno, lettura approssimata).
 
@@ -243,36 +275,41 @@ Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è u
 **Nel poster:**
 
 1. **Tabella principale.** Righe: configurazioni e riferimenti esterni; colonne: dataset. Test (media ± deviazione standard) con training e validazione accanto, e il valore della Tabella 11 dove esiste.
-2. **Curve di addestramento** di B1 e cocktail per phoneme e cnae-9, sul turno 1 (fissato ora):
+2. **Curve di addestramento** di B1 e cocktail per phoneme e cnae-9, sul turno 1 (`fold=1`, fissato ora):
    - loss e balanced accuracy per epoca, su training e validazione, dai 4 run di selezione della combinazione vincente (seed 100-103);
    - linea = media, banda = ± deviazione standard tra seed;
    - loss di training ricalcolata senza Dropout né Mix-Up;
    - restart alle epoche 15 e 45 segnati;
    - le curve seguono i pesi correnti; il predittore finale SE/SWA compare come punto a fine curva.
 3. **Effetti dei singoli regolarizzatori, paper e noi.** Un pannello per dataset; per WD, DO, BN, SE, SWA, MU due barre: paper (± 2 e.s. della differenza) e nostra (intervallo al 95%). Evidenziati i tre effetti di H1.
-4. **Cocktail e leave-one-out.** Un pannello per dataset: in alto il guadagno del cocktail su B0 (paper 13, noi 6); sotto, la variazione togliendo ciascuno dei 6, con l'intervallo al 95%, il margine di ±2 punti e la frequenza di scelta nel paper.
+4. **Cocktail e leave-one-out.** Un pannello per dataset: in alto il guadagno del cocktail su B0 (paper 13, noi 6); sotto, la variazione togliendo ciascuno dei 6, con l'intervallo al 95% e la frequenza di scelta nel paper.
+5. **Procedura di validazione e iperparametri** (richiesta dalla specifica del corso): schema dei 5 turni (training, validazione, test), selezione in due fasi (seed 100, poi le 3 migliori con 101-103), retraining finale; griglie e valori scelti più spesso.
 
 **Solo nel codice consegnato:** curve degli altri due dataset; grafico di sintesi (effetto del paper contro effetto nostro, con diagonale y = x); effetti degli esperimenti 2-6 rispetto a B1.
 
 ## Tempi
 
-In media un run fa circa 1.200 passi di ottimizzazione (da 525 su credit-g a 2.730 su phoneme). Assumendo 2-5 ms per passo (**stima da misurare** con un benchmark, script ancora da scrivere), un run dura circa 2,5-6 s.
+In media un run fa circa 1.270 passi di ottimizzazione (da 525 su credit-g a 2.730 su phoneme; il retraining finale ne fa circa il 30% in più), in tutto circa 26 milioni di passi. Phoneme da solo pesa più della metà.
 
-| Voce | Ore su un solo processo |
-| :-- | :-- |
-| 28.360 addestramenti | ≈ 20-47 |
-| 20.680 con riuso di SE/SWA | ≈ 14-34 |
+**Misura del 04/12** su un portatile Apple M2 (CPU, un thread per processo, dati casuali con le dimensioni reali, ciclo di training semplificato, +15% per valutazioni e salvataggi): 0,2-2 ms per passo. Tempo per i 20.960 addestramenti:
 
-Con due account Colab in parallelo il tempo si dimezza circa. Per reti così piccole conviene provare anche la CPU con più processi.
+|  | 3 livelli | 6 livelli |
+| :-- | :-- | :-- |
+| 1 processo | ≈ 5,5 h | ≈ 9,8 h |
+| 8 processi in parallelo | ≈ 1,8 h | ≈ 3,3 h |
+
+**Colab T4 / A100 (non misurato).** Con reti così piccole la GPU non accelera: il tempo va nel lanciare le operazioni, non nei calcoli (sulla GPU dell'M2: 1,3-3,4 ms per passo, uguale con 64 e 256 unità). Stima con 6 livelli: 10-20 h con un processo, circa la metà con due processi sullo stesso runtime. L'A100 non aiuta e consuma più unità di calcolo: si usa la T4. Per misurare su Colab: ore totali con un processo ≈ 8,4 × ms medi per passo.
+
+**Esecuzione (04/12): disegno completo, in parallelo.** Un processo per dataset (o per dataset e turno), con un thread ciascuno. Sul Mac con 8 processi ≈ 3,3 h; su Colab T4 con 2 processi per runtime e 2 account ≈ 2,5-5 h (stima). Il ciclo misurato è semplificato: il codice reale può essere 1,5-2 volte più lento, quindi si tiene margine.
 
 **Su Colab:** dati già sulla GPU, senza DataLoader; blocchi di 2-3 ore; ogni risultato salvato su Drive appena finito.
 
-**Piano di tagli**, da decidere dopo il benchmark e prima di vedere risultati, in quest'ordine:
+**Piano di tagli**, solo se servisse, da decidere prima di vedere risultati, in quest'ordine (il riuso dei run SE/SWA è già incluso nei conteggi):
 
-1. riuso dei run SE/SWA;
-2. 3 seed finali invece di 5;
-3. un solo valore di α per Mix-Up;
-4. rinuncia agli esperimenti 2-6 rispetto a B1 (restano 2b-6b, con la griglia a λ = 0).
+1. rinuncia agli esperimenti 2-6 rispetto a B1 (restano 2b-6b, con la griglia a λ = 0): circa −20% del tempo;
+2. un solo valore di α per Mix-Up, fissato prima con una motivazione.
+
+Non si usano tagli che tolgono la model selection a una configurazione (per esempio un leave-one-out che riusa gli iperparametri scelti per il cocktail): ogni configurazione confrontata ha la propria selezione, come nel paper. Ridurre i seed finali da 5 a 3 farebbe risparmiare solo il 4% circa e non si usa.
 
 **Deadline: lunedì 14 dicembre 2026 alle 9:00.**
 
@@ -290,14 +327,15 @@ Con due account Colab in parallelo il tempo si dimezza circa. Per reti così pic
 
 ## Limiti e lavoro futuro
 
-- **Setup diverso dal paper:** si confrontano gli effetti, non i numeri; il cocktail ha 6 regolarizzatori invece di 13.
+- **Setup diverso dal paper:** si confrontano gli effetti, non i numeri; il cocktail ha 6 regolarizzatori invece di 13; la rete ha 6 livelli invece di 9, con inizializzazione He; in B0 learning rate, momentum e unità sono tarati, nella PN del paper no. Per questo l'ampiezza degli effetti è solo indicativa.
+- **XGBoost:** la nostra griglia è molto più piccola dello spazio cercato dal paper: il confronto vale per questa griglia.
 - **Griglie di dimensioni diverse:** il cocktail prova più combinazioni delle baseline.
 - **Griglia a pochi valori:** l'ottimo può cadere tra due valori o fuori dall'intervallo.
-- **Molti confronti:** fino a 19 intervalli per dataset; qualche risultato può risultare rilevante o diverso da zero per caso.
+- **Molti confronti:** 22 intervalli per dataset; con intervalli al 95%, circa uno può escludere lo zero per caso anche se nessun effetto esistesse. Per questo hanno un verdetto solo H1 e H2.
 - **Poca potenza:** con 5 differenze e test piccoli, molti confronti possono restare inconcludenti. "Non si distingue da zero" non vuol dire "nullo".
 - **Epoche fisse:** niente early stopping.
 - **Generalità limitata:** 4 dataset, solo classificazione.
-- **Lavoro futuro:** XGBoost eseguito con il nostro protocollo; altri regolarizzatori, a partire da Cut-Mix; la rete del paper; un dataset esterno al paper.
+- **Lavoro futuro:** altri regolarizzatori, a partire da Cut-Mix; la rete del paper; un dataset esterno al paper.
 
 ## Divisione del lavoro e consegna
 
@@ -321,3 +359,5 @@ Con due account Colab in parallelo il tempo si dimezza circa. Per reti così pic
 6. Izmailov, P. et al. *Averaging Weights Leads to Wider Optima and Better Generalization*. UAI 2018. arXiv:1803.05407.
 7. Zhang, H. et al. *mixup: Beyond Empirical Risk Minimization*. ICLR 2018. arXiv:1710.09412.
 8. Nadeau, C., Bengio, Y. *Inference for the Generalization Error*. Machine Learning 52, 2003.
+9. Chen, T., Guestrin, C. *XGBoost: A Scalable Tree Boosting System*. KDD 2016. arXiv:1603.02754.
+10. He, K., Zhang, X., Ren, S., Sun, J. *Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification*. ICCV 2015. arXiv:1502.01852.
