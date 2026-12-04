@@ -31,6 +31,8 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 04/12 | Definizioni come nel codice degli autori (Auto-PyTorch, branch `regularization_cocktails`, letto il 04/12). Livelli nascosti: lineare → BN → ReLU → Dropout. Dropout dopo ogni ReLU nascosta, stesso rate, mai sull'input. SWA: media dei pesi a fine ciclo (epoche 15, 45, 105), BN ricalcolata con `update_bn` sul training. SE: 3 snapshot a fine ciclo, media delle probabilità. SE+SWA: il terzo snapshot è il modello SWA. Mix-Up: γ ~ Beta(α, α) per batch, su ogni batch. Sostituisce le proposte su SWA, SE+SWA e Dropout | gli studenti vogliono le definizioni del paper; così H1 confronta la stessa implementazione |
 | 04/12 | Loss pesata come gli autori: `nn.CrossEntropyLoss(weight=w)` con la riduzione di default (divide per la somma dei pesi); pesi N / (K · n_c), uguali ai loro. Sostituisce la definizione della loss nella voce qui sopra | come nel codice degli autori |
 | 04/12 | Margine per "trascurabile / rilevante": ±1 punto di balanced accuracy (prima proposto ±2) | è la "region of practical equivalence" per il confronto tra classificatori in Benavoli et al. (JMLR 2017), che usano la stessa correzione di Nadeau e Bengio; scelto prima degli esperimenti |
+| 04/12 | Dropout dopo la ReLU dei livelli nascosti pari, escluso l'ultimo (con 6 livelli: dopo il 2° e il 4°). Sostituisce "Dropout dopo ogni ReLU nascosta" nella voce sulle definizioni | nel codice degli autori il Dropout è uno per blocco (dopo i livelli 2, 4, 6 e 8 su 9): la lettura precedente era sbagliata. Prova su `digits` in `proposal.md` |
+| 04/12 | L2 solo sui pesi, dichiarata come differenza dal paper (gli autori applicano il weight decay di AdamW a tutti i parametri) | è la L2 classica della baseline del corso |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -64,5 +66,10 @@ Claude (Anthropic) è stato usato per:
   definizioni scelte dagli studenti ("come nel paper") e di PyTorch come strumento.
 - ricerca e verifica sul testo di Benavoli et al. (2017) del margine di 1 punto per il
   confronto tra classificatori (04/12); il margine di ±1 è stato scelto dagli studenti.
+- verifica dei parametri fissi (04/12): rilettura del codice degli autori (rete, scheduler,
+  AdamW, data loader, Mix-Up) e prova della griglia su `digits` (script fuori dal repository);
+  correzioni applicate su richiesta degli studenti: posizione del Dropout, L2 solo sui pesi
+  dichiarata come differenza, confronto tra λ e il weight decay del paper. Schemi del training e
+  delle configurazioni mostrati in chat.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

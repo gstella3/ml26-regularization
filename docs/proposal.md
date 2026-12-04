@@ -72,7 +72,7 @@ MLP feed-forward con 6 livelli nascosti, ReLU, uscita softmax, addestrato con SG
 
 - **Strumento:** PyTorch.
 - **Inizializzazione:** He (Kaiming normale per ReLU), bias a zero, per tutte le configurazioni. Con l'inizializzazione di default di PyTorch e SGD, una rete a 6 livelli senza batch norm non impara: in una prova su `digits` (04/12) resta al 10% di balanced accuracy di training dopo 105 epoche, mentre con He arriva al 99,8-100%. Il paper usa l'inizializzazione di default con AdamW.
-- **L2:** `weight_decay` di `torch.optim.SGD`, solo sui pesi (esclusi bias e parametri della batch norm). La penalità entra nella memoria del momentum e **non** equivale al weight decay disaccoppiato di AdamW usato dal paper.
+- **L2:** `weight_decay` di `torch.optim.SGD`, solo sui pesi (esclusi bias e parametri della batch norm). La penalità entra nella memoria del momentum e **non** equivale al weight decay disaccoppiato di AdamW usato dal paper. Gli autori applicano il weight decay a tutti i parametri (`AdamW(network.parameters())`), bias e batch norm compresi; noi solo ai pesi, come nella L2 classica.
 - **Controlli di correttezza** (solo su `fake_fold` e su `digits` di scikit-learn, mai sui 4 dataset):
   - overfitting su pochi esempi;
   - B0 semplificato (learning rate costante, senza pesi di classe) contro `MLPClassifier` di scikit-learn su `digits`, con stessi livelli, unità, SGD con momentum, batch ed epoche: le balanced accuracy devono essere vicine (l'inizializzazione resta diversa). Prova del 04/12: `MLPClassifier` a 6 livelli su `digits` arriva al 100% sul training e al 96-98% sul test.
@@ -91,7 +91,7 @@ B0 è un sottoinsieme della griglia di B1.
 | L2 λ | 0 · 1e-4 · 1e-3 · 1e-2 |
 | Unità per livello | 64 · 256 |
 
-In totale 48 combinazioni per B1 e 12 per B0. Il paper cerca il weight decay fino a 0,1: il nostro intervallo è più stretto.
+In totale 48 combinazioni per B1 e 12 per B0. I valori di λ non si confrontano direttamente con quelli del paper (weight decay fino a 0,1), perché non sono sulla stessa scala. Con AdamW i pesi si accorciano di lr · wd a ogni passo: con lr = 1e-3, da 1e-8 a 1e-4. Con SGD e momentum l'accorciamento è circa η · λ / (1 − m): nella nostra griglia da 2e-6 a 1e-2. La griglia copre quindi anche valori più forti di quelli del paper.
 
 Fissi per tutte le configurazioni:
 
@@ -116,8 +116,8 @@ Fissi per tutte le configurazioni:
 
 Dove il paper lascia spazio a interpretazioni si segue il codice degli autori: Auto-PyTorch, branch `regularization_cocktails`, indicato nel loro repository e letto il 04/12. Così H1 confronta la stessa implementazione.
 
-- **Ordine dei livelli nascosti:** lineare → BN → ReLU → Dropout, come dentro i blocchi degli autori. BN e Dropout ci sono solo se la configurazione li prevede.
-- **Dropout:** dopo la ReLU di ogni livello nascosto, mai sull'input; stesso rate per tutti i livelli (forma "brick" degli autori). Il nostro drop rate {0,2; 0,5} sta dentro l'intervallo del paper [0; 0,8].
+- **Ordine dei livelli nascosti:** lineare → BN → ReLU, come nella rete degli autori (9 livelli lineari da 512 unità: uno iniziale più 2 gruppi × 2 blocchi × 2 livelli). Il Dropout, dove c'è, segue la ReLU. BN e Dropout ci sono solo se la configurazione li prevede.
+- **Dropout:** dopo la ReLU dei livelli nascosti pari, escluso l'ultimo: con 6 livelli, dopo il 2° e il 4°. Gli autori lo mettono una volta per blocco, tra i due livelli lineari: nella loro rete cade dopo il 2°, il 4°, il 6° e l'8° livello, mai sull'input e mai subito prima dell'uscita. La nostra regola, applicata a 9 livelli, dà le stesse posizioni. Il rate è lo stesso per tutti (forma "brick" degli autori). Il nostro drop rate {0,2; 0,5} sta dentro l'intervallo del paper [0; 0,8]. In una prova su `digits` (04/12, 600 esempi di training, griglia di B1+DO), con il Dropout dopo ogni livello solo 32 run su 96 imparano il training, contro 76 su 96 con questa regola.
 - **SWA:** media a pesi uguali dei pesi presi alla fine di ciascun ciclo del cosine annealing (epoche 15, 45 e 105). Poi le statistiche della BN si ricalcolano con `torch.optim.swa_utils.update_bn` sul training, senza Mix-Up; questa funzione mette la rete in modalità training, quindi il Dropout resta attivo, come per gli autori. Si predice con i pesi mediati.
 - **SE:** un modello alla fine di ciascun ciclo (epoche 15, 45 e 105); la predizione è la media delle probabilità (softmax) dei tre.
 - **SE + SWA insieme:** i primi due snapshot sono i pesi alle epoche 15 e 45, il terzo è il modello SWA con la BN ricalcolata; media delle probabilità dei tre.
@@ -187,9 +187,10 @@ Prima di lanciare gli esperimenti, ipotesi, definizioni e codice di analisi si c
 | Proporzioni e loss | 60/20/20, cross-entropy pesata | uguale |
 | Rete | 9 livelli da 512 unità | 6 livelli da 64 o 256 unità |
 | Ottimizzatore | AdamW, learning rate 1e-3 | SGD con momentum, learning rate in griglia |
+| Weight decay | disaccoppiato (AdamW), su tutti i parametri | L2 accoppiata (SGD), solo sui pesi |
 | Inizializzazione | default | He (necessaria con SGD a 6 livelli) |
 | Rete senza regolarizzazione | PN, nessun iperparametro tarato | B0, learning rate, momentum e unità in griglia |
-| Definizioni di BN, Dropout, SE, SWA, Mix-Up e loss | codice Auto-PyTorch | uguali (rete senza blocchi residui) |
+| Definizioni di BN, Dropout, SE, SWA, Mix-Up e loss | codice Auto-PyTorch | uguali (rete senza blocchi residui; Dropout con la stessa regola di posizione) |
 | Tuning | BOHB | grid search |
 | Split | una sola | 5 a rotazione, 5 seed |
 | Cocktail | 13 regolarizzatori, scelti per dataset | 6, sempre tutti accesi |
@@ -330,7 +331,7 @@ Non si usano tagli che tolgono la model selection a una configurazione (per esem
 
 ## Limiti e lavoro futuro
 
-- **Setup diverso dal paper:** si confrontano gli effetti, non i numeri; il cocktail ha 6 regolarizzatori invece di 13; la rete ha 6 livelli invece di 9, con inizializzazione He; in B0 learning rate, momentum e unità sono tarati, nella PN del paper no. Per questo l'ampiezza degli effetti è solo indicativa.
+- **Setup diverso dal paper:** si confrontano gli effetti, non i numeri; il cocktail ha 6 regolarizzatori invece di 13; la rete ha 6 livelli invece di 9, con inizializzazione He; la L2 è accoppiata e solo sui pesi; in B0 learning rate, momentum e unità sono tarati, nella PN del paper no. Per questo l'ampiezza degli effetti è solo indicativa.
 - **XGBoost:** la nostra griglia è molto più piccola dello spazio cercato dal paper: il confronto vale per questa griglia.
 - **Griglie di dimensioni diverse:** il cocktail prova più combinazioni delle baseline.
 - **Griglia a pochi valori:** l'ottimo può cadere tra due valori o fuori dall'intervallo.
