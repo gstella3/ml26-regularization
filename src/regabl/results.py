@@ -51,7 +51,11 @@ def _check_metrics(name, metrics, required):
         return None
     if metrics is None or not {"bacc", "loss"} <= set(metrics):
         raise ValueError(f"{name} metrics must contain 'bacc' and 'loss'")
-    if not 0.0 <= float(metrics["bacc"]) <= 1.0:
+    bacc = _number(metrics["bacc"])
+    if bacc is None and _number(metrics["loss"]) is not None:
+        raise ValueError(f"{name} bacc is not finite: allowed only for a diverged run "
+                         "(non-finite loss)")
+    if bacc is not None and not 0.0 <= bacc <= 1.0:
         raise ValueError(f"{name} bacc must be a fraction in [0, 1]")
     return {key: _number(value) for key, value in metrics.items()}
 

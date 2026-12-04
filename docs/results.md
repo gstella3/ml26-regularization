@@ -108,7 +108,7 @@ Attenzione:
 | Controlli in `make_record` | errori di nomi, fasi, percentuali o parametri emergono subito |
 | Chiave del run: `phase`, `seed`, parametri non `null` | ripresa; un parametro nuovo non invalida i run vecchi; se duplicata vale l'ultima riga |
 | Righe non valide saltate con avviso | un file interrotto resta leggibile |
-| `loss` non finita salvata come `null` | JSON non ammette NaN; un run divergente resta registrato |
+| `loss` e `bacc` non finite salvate come `null` | JSON non ammette NaN; un run divergente resta registrato ([model.md](model.md)) |
 
 ## 7. Verifiche e risultati
 
@@ -124,7 +124,7 @@ griglia, errore chiaro per un parametro senza valori in `GRID`, riuso delle rice
 `same_training`.
 
 Versione attuale (04/12/2026, Apple M2, macOS, Python 3.14.4, versioni in
-`requirements.txt`): `pytest` 71 superati e 4 saltati; `RUN_OPENML_TESTS=1 pytest
+`requirements.txt`): `pytest` 95 superati e 4 saltati (tutta la suite, con la fase 2); `RUN_OPENML_TESTS=1 pytest
 tests/test_data.py` 19 superati. Prova a mano: con un valore di learning rate in più, i test
 dei conteggi falliscono come atteso.
 

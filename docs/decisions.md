@@ -37,6 +37,9 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 04/12 | Griglie in `experiments.py` (`GRID`, `grid()`): le combinazioni hanno un ordine fisso, che decide gli spareggi esatti nella selezione; `check_run` rifiuta i valori fuori griglia; un test controlla le combinazioni per configurazione e i totali della proposta (28.640, 20.960) | una sola definizione delle griglie, verificata contro la proposta |
 | 04/12 | Versioni esatte in `requirements.txt` (`pip freeze` del `.venv`, macOS, Python 3.14.4; serve Python ≥ 3.12, verificato anche per Linux); in `pyproject.toml` solo i nomi, con `xgboost` aggiunto | la specifica chiede che i risultati siano replicabili |
 | 04/12 | Curve per epoca arrotondate a 4 decimali | servono solo per i grafici; file più piccoli per lo zip |
+| 04/12 | Run divergente: il training si ferma alla fine della prima epoca in cui la somma delle loss di training o uno dei pesi non è finito; `bacc` e `loss` di tutti i predittori diventano `null` (`results.py` accetta `bacc` nulla solo se anche la loss non è finita) | un run divergente non si sceglie mai: continuare fino a 105 epoche costa tempo e non cambia nulla |
+| 04/12 | Dal seed del run si ricavano 4 seed indipendenti: inizializzazione, ordine dei batch, Mix-Up, Dropout | con lo stesso seed tutte le configurazioni partono dagli stessi pesi e vedono gli stessi batch: le differenze vengono dai regolarizzatori |
+| 04/12 | Inizializzazione He solo sui livelli nascosti; livello d'uscita con il default di PyTorch. Precisa la voce su He | He è pensata per i livelli seguiti da una ReLU; è la rete della prova su `digits` del 04/12 |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -44,6 +47,7 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | --- | --- |
 | Calendario | nuova proposta in `proposal.md`, sezione "Tempi" |
 | Divisione del lavoro | Persona 1: dati, analisi, grafici. Persona 2: modello, regolarizzatori, grid search |
+| Run divergenti nella riesecuzione e nella stima finale | una combinazione con un seed divergente nella riesecuzione (101-103) non si sceglie, come gli altri run divergenti; un run finale divergente si conta e si riporta, la media del turno si fa sui seed rimasti; se divergono tutti e 5 i seed, il turno manca e l'intervallo si calcola sulle differenze rimaste |
 
 ## Uso di LLM
 
@@ -86,5 +90,17 @@ Claude (Anthropic) è stato usato per:
   fase 1 e correzioni richieste dagli studenti: errore chiaro per un parametro senza valori in
   `GRID`, verifica di `requirements.txt` per Linux con Python 3.12 e 3.13 (`pip install
   --dry-run`), rimandi nel registro e nel README.
+- fase 2 del codice (04/12), piano approvato dagli studenti prima di iniziare (con le scelte
+  su run divergenti e seed separati): `model.py`, `train.py`, `tests/test_model.py`,
+  `tests/test_train.py`, `scripts/check_model.py` (confronto con `MLPClassifier`, griglia di
+  B0 e prova di He contro Glorot su `digits`, misura dei tempi su `fake_fold`); `bacc` nulla
+  accettata in `results.py`;
+  `docs/model.md` e `docs/regularizers.md`; rilettura del codice degli autori per lo
+  scheduler (passo a fine epoca) e per SE/SWA. Poi code review della fase 2 e correzioni
+  richieste dagli studenti: BN del modello SWA ricalcolata su batch rimescolati come gli
+  autori (con prova su `digits` ordinato per classe, fuori dal repository), divergenza
+  controllata anche sui pesi, `bacc` nulla solo con loss non finita, `curves` obbligatorio,
+  doppioni tolti dalla documentazione; proposta (da confermare) per i run divergenti nella
+  riesecuzione e nella stima finale.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

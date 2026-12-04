@@ -8,8 +8,8 @@ Indice e stato dei lavori. Ultimo aggiornamento: 04/12/2026.
 | [decisions.md](decisions.md) | scelte, punti aperti, uso di LLM | da tenere aggiornato |
 | [data.md](data.md) | `src/regabl/data.py` | implementato e testato |
 | [results.md](results.md) | `results.py`, `experiments.py`: formato dei risultati e disegno (griglie comprese) | implementato e testato |
-| model.md | rete e training | da scrivere (codice mancante) |
-| regularizers.md | regolarizzatori | da scrivere (codice mancante) |
+| [model.md](model.md) | `model.py`, `train.py`: rete, un addestramento, curve, tempi | implementato e testato |
+| [regularizers.md](regularizers.md) | regolarizzatori e predittori (SE, SWA) | implementato e testato |
 | search.md | grid search e protocollo dei run | da scrivere (codice mancante) |
 | analysis.md | metriche, intervalli, confronti, grafici | da scrivere (codice mancante) |
 

@@ -110,6 +110,16 @@ def test_percent_rejected_and_nan_loss_stored_as_none():
                                {"bacc": 0.5, "loss": float("nan")}, val=METRICS,
                                seconds=1, device="cpu", commit="abc")
     assert diverged["train"]["loss"] is None
+    stopped = res.make_record("credit-g", "B1", 0, "search", 100, PARAMS,
+                              {"bacc": float("nan"), "loss": float("nan")},
+                              val={"bacc": float("nan"), "loss": float("nan")},
+                              seconds=1, device="cpu", commit="abc")
+    assert stopped["train"] == stopped["val"] == {"bacc": None, "loss": None}
+    for bad in (float("nan"), float("inf")):  # bacc not finite but loss finite: a bug
+        with pytest.raises(ValueError):
+            res.make_record("credit-g", "B1", 0, "search", 100, PARAMS,
+                            {"bacc": bad, "loss": 0.4}, val=METRICS,
+                            seconds=1, device="cpu", commit="abc")
 
 
 def test_b0_reuses_search_runs_of_b1(tmp_path):

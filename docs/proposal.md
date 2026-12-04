@@ -71,7 +71,7 @@ I dataset sono stati scelti conoscendo i risultati del paper: H1 riguarda quindi
 MLP feed-forward con 6 livelli nascosti, ReLU, uscita softmax, addestrato con SGD a mini-batch e momentum. Sei livelli avvicinano la capacità della rete a quella del paper (9 livelli).
 
 - **Strumento:** PyTorch.
-- **Inizializzazione:** He (Kaiming normale per ReLU), bias a zero, per tutte le configurazioni. Con l'inizializzazione di default di PyTorch e SGD, una rete a 6 livelli senza batch norm non impara: in una prova su `digits` (04/12) resta al 10% di balanced accuracy di training dopo 105 epoche, mentre con He arriva al 99,8-100%. Il paper usa l'inizializzazione di default con AdamW.
+- **Inizializzazione:** He (Kaiming normale per ReLU) e bias a zero nei livelli nascosti; livello d'uscita con l'inizializzazione di default di PyTorch; uguale per tutte le configurazioni. Con l'inizializzazione di default di PyTorch e SGD, una rete a 6 livelli senza batch norm non impara: in una prova su `digits` (04/12) resta al 10% di balanced accuracy di training dopo 105 epoche, mentre con He arriva al 99,8-100%. Il paper usa l'inizializzazione di default con AdamW.
 - **L2:** `weight_decay` di `torch.optim.SGD`, solo sui pesi (esclusi bias e parametri della batch norm). La penalità entra nella memoria del momentum e **non** equivale al weight decay disaccoppiato di AdamW usato dal paper. Gli autori applicano il weight decay a tutti i parametri (`AdamW(network.parameters())`), bias e batch norm compresi; noi solo ai pesi, come nella L2 classica.
 - **Controlli di correttezza** (solo su `fake_fold` e su `digits` di scikit-learn, mai sui 4 dataset):
   - overfitting su pochi esempi;
@@ -301,6 +301,8 @@ In media un run fa circa 1.270 passi di ottimizzazione (da 525 su credit-g a 2.7
 | :-- | :-- | :-- |
 | 1 processo | ≈ 5,5 h | ≈ 9,8 h |
 | 8 processi in parallelo | ≈ 1,8 h | ≈ 3,3 h |
+
+**Misura con il codice vero (04/12, fase 2):** stesso portatile, un processo, con curve e predittori SE/SWA compresi; il tempo risulta più basso della stima con il ciclo semplificato. Numeri in [model.md](model.md), sezione "Tempi".
 
 **Colab T4 / A100 (non misurato).** Con reti così piccole la GPU non accelera: il tempo va nel lanciare le operazioni, non nei calcoli (sulla GPU dell'M2: 1,3-3,4 ms per passo, uguale con 64 e 256 unità). Stima con 6 livelli: 10-20 h con un processo, circa la metà con due processi sullo stesso runtime. L'A100 non aiuta e consuma più unità di calcolo: si usa la T4. Per misurare su Colab: ore totali con un processo ≈ 8,4 × ms medi per passo.
 
