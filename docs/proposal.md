@@ -33,10 +33,10 @@ Per rispondere misuriamo, sempre con la stessa procedura:
 
 Le ipotesi sono **risultati del paper che verifichiamo** (Tabelle 2 e 11), non previsioni nostre: sull'esito non facciamo previsioni. Sono fissate prima degli esperimenti insieme alla regola per leggerle, così l'esito non si sceglie dopo aver visto i risultati. Confermata, smentita o inconcludente: ogni esito è un risultato valido.
 
-Per ogni differenza di balanced accuracy, con il suo intervallo al 95%, si usa un margine di **±2 punti [DA CONFERMARE]**:
+Per ogni differenza di balanced accuracy, con il suo intervallo al 95%, si usa un margine di **±1 punto**: è la "region of practical equivalence" usata in letteratura per confrontare classificatori (Benavoli et al., 2017), che usano la stessa correzione di Nadeau e Bengio.
 
-- **trascurabile:** l'intervallo sta tutto dentro ±2;
-- **rilevante:** l'intervallo sta tutto sopra +2 o tutto sotto −2;
+- **trascurabile:** l'intervallo sta tutto dentro ±1;
+- **rilevante:** l'intervallo sta tutto sopra +1 o tutto sotto −1;
 - **inconcludente:** tutti gli altri casi.
 
 1. **H1 (replica degli effetti forti).** Tra i regolarizzatori studiati, la Tabella 11 ha tre effetti oltre il rumore del paper: Mix-Up su cnae-9 (+6,94), SWA su mfeat-factors (−28,50) e SWA su cnae-9 (−37,50). Per ciascuno: **confermato** se il nostro effetto è rilevante con lo stesso segno del paper, **smentito** se è trascurabile o rilevante con segno opposto, altrimenti inconcludente. Esito separato per i tre effetti; l'ampiezza si confronta a parte (sezione "Come si confronta").
@@ -70,7 +70,7 @@ I dataset sono stati scelti conoscendo i risultati del paper: H1 riguarda quindi
 
 MLP feed-forward con 6 livelli nascosti, ReLU, uscita softmax, addestrato con SGD a mini-batch e momentum. Sei livelli avvicinano la capacità della rete a quella del paper (9 livelli).
 
-- **Strumento [DA CONFERMARE]:** PyTorch.
+- **Strumento:** PyTorch.
 - **Inizializzazione:** He (Kaiming normale per ReLU), bias a zero, per tutte le configurazioni. Con l'inizializzazione di default di PyTorch e SGD, una rete a 6 livelli senza batch norm non impara: in una prova su `digits` (04/12) resta al 10% di balanced accuracy di training dopo 105 epoche, mentre con He arriva al 99,8-100%. Il paper usa l'inizializzazione di default con AdamW.
 - **L2:** `weight_decay` di `torch.optim.SGD`, solo sui pesi (esclusi bias e parametri della batch norm). La penalità entra nella memoria del momentum e **non** equivale al weight decay disaccoppiato di AdamW usato dal paper.
 - **Controlli di correttezza** (solo su `fake_fold` e su `digits` di scikit-learn, mai sui 4 dataset):
@@ -97,7 +97,7 @@ Fissi per tutte le configurazioni:
 
 - **105 epoche con cosine annealing con restart** (cicli di 15, 30 e 60 epoche), come nel paper. È una deroga alla regola di non fissare le epoche in modo arbitrario: i cicli servono agli snapshot ensembles, e usarli per tutti evita di confondere lo scheduler con un regolarizzatore. Niente early stopping: convergenza ed eventuale overfitting si controllano sulle curve;
 - **batch 128**, con shuffling a ogni epoca;
-- **cross-entropy pesata** con l'inverso della frequenza delle classi, come nel paper: per ogni esempio peso della sua classe × cross-entropy, poi media sul numero di esempi (non sulla somma dei pesi, come fa `CrossEntropyLoss(weight=…)` di PyTorch). La stessa definizione vale per training, Mix-Up, loss riportata e spareggi.
+- **cross-entropy pesata** come nel codice degli autori: `torch.nn.CrossEntropyLoss(weight=w)` con la riduzione di default, cioè la somma di peso × cross-entropy divisa per la somma dei pesi del batch. Pesi w_c = N / (K · n_c) (N esempi di training, K classi, n_c esempi della classe c), uguali a quelli degli autori. La stessa loss vale per training, Mix-Up, loss riportata e spareggi.
 
 ### Regolarizzatori
 
@@ -107,19 +107,21 @@ Fissi per tutte le configurazioni:
 | Dropout (DO) | spegne neuroni a caso durante il training | drop rate 0,2 · 0,5 |
 | Batch normalization (BN) | normalizza le attivazioni di ogni livello | nessuna |
 | Snapshot ensembles (SE) | media le predizioni dei modelli a fine ciclo (epoche 15, 45, 105) | nessuna |
-| Stochastic weight averaging (SWA) | media i pesi lungo l'addestramento | nessuna |
+| Stochastic weight averaging (SWA) | media i pesi di fine ciclo (epoche 15, 45, 105) | nessuna |
 | Mix-Up (MU) | addestra su combinazioni di coppie di esempi e delle loro etichette | α 0,2 · 1,0 |
 
 **Perché questi 6.** Coprono le famiglie principali; includono i tre più scelti dalla ricerca del paper (SE 72,5%, BN 62,5%, WD 57,5%) e quelli con gli effetti più forti nel paper sui nostri dataset (SWA, Mix-Up). Cut-Mix (40%) è più scelto di Dropout (35%) ma resta fuori per limitare il costo; nel paper non può essere attivo insieme a Mix-Up. Restano fuori anche skip connection, Shake-Shake, ShakeDrop, Lookahead, Cut-Out e FGSM.
 
-### Definizioni da fissare
+### Definizioni (come nel codice degli autori)
 
-Dove il paper lascia spazio a interpretazioni, le definizioni qui sotto sono **scelte nostre**, dichiarate e non verificate sul codice degli autori. L'esito di H1 su SWA dipende anche da come è definito SWA: lo si dichiara accanto al risultato.
+Dove il paper lascia spazio a interpretazioni si segue il codice degli autori: Auto-PyTorch, branch `regularization_cocktails`, indicato nel loro repository e letto il 04/12. Così H1 confronta la stessa implementazione.
 
-- **SWA [DA CONFERMARE]:** media di una copia dei pesi, presi a fine epoca dall'epoca 46 (inizio dell'ultimo ciclo); le statistiche della BN si ricalcolano con un passaggio sul training senza Mix-Up né Dropout.
-- **SE + SWA insieme [DA CONFERMARE]:** media delle probabilità dei tre snapshot, usando per il terzo i pesi mediati da SWA.
-- **Mix-Up:** γ ~ Beta(α, α); la rete riceve x̃ = γ · xᵢ + (1 − γ) · xⱼ e la loss è γ · w(yᵢ) · CE(f(x̃), yᵢ) + (1 − γ) · w(yⱼ) · CE(f(x̃), yⱼ), con w il peso di classe, poi media sul numero di esempi come per la loss pesata.
-- **Dropout [DA CONFERMARE]:** solo sui livelli nascosti, non sull'input.
+- **Ordine dei livelli nascosti:** lineare → BN → ReLU → Dropout, come dentro i blocchi degli autori. BN e Dropout ci sono solo se la configurazione li prevede.
+- **Dropout:** dopo la ReLU di ogni livello nascosto, mai sull'input; stesso rate per tutti i livelli (forma "brick" degli autori). Il nostro drop rate {0,2; 0,5} sta dentro l'intervallo del paper [0; 0,8].
+- **SWA:** media a pesi uguali dei pesi presi alla fine di ciascun ciclo del cosine annealing (epoche 15, 45 e 105). Poi le statistiche della BN si ricalcolano con `torch.optim.swa_utils.update_bn` sul training, senza Mix-Up; questa funzione mette la rete in modalità training, quindi il Dropout resta attivo, come per gli autori. Si predice con i pesi mediati.
+- **SE:** un modello alla fine di ciascun ciclo (epoche 15, 45 e 105); la predizione è la media delle probabilità (softmax) dei tre.
+- **SE + SWA insieme:** i primi due snapshot sono i pesi alle epoche 15 e 45, il terzo è il modello SWA con la BN ricalcolata; media delle probabilità dei tre.
+- **Mix-Up:** su ogni batch, γ ~ Beta(α, α) estratto una volta per batch e j una permutazione casuale del batch; la rete riceve x̃ = γ · xᵢ + (1 − γ) · xⱼ e la loss è γ · L(f(x̃), yᵢ) + (1 − γ) · L(f(x̃), yⱼ), con L la cross-entropy pesata. Il nostro α {0,2; 1,0} sta dentro l'intervallo del paper [0, 1].
 
 ## Esperimenti
 
@@ -146,7 +148,7 @@ Ogni configurazione usa la griglia comune (η, momentum, unità), λ come indica
 
 Totale: **28.640 addestramenti** da 105 epoche (4 dataset × 5 turni), al massimo.
 
-**Riuso dei run.** SE e SWA, se SWA media solo una copia dei pesi, non cambiano l'ottimizzazione. La grid search degli esperimenti 4, 5, 10 e 11 può quindi leggere i run di 1 e 7: si scende a **20.960 addestramenti** (−27%).
+**Riuso dei run.** SE e SWA prendono solo copie dei pesi a fine ciclo e non cambiano l'ottimizzazione. La grid search degli esperimenti 4, 5, 10 e 11 può quindi leggere i run di 1 e 7: si scende a **20.960 addestramenti** (−27%).
 
 ## Protocollo
 
@@ -187,6 +189,7 @@ Prima di lanciare gli esperimenti, ipotesi, definizioni e codice di analisi si c
 | Ottimizzatore | AdamW, learning rate 1e-3 | SGD con momentum, learning rate in griglia |
 | Inizializzazione | default | He (necessaria con SGD a 6 livelli) |
 | Rete senza regolarizzazione | PN, nessun iperparametro tarato | B0, learning rate, momentum e unità in griglia |
+| Definizioni di BN, Dropout, SE, SWA, Mix-Up e loss | codice Auto-PyTorch | uguali (rete senza blocchi residui) |
 | Tuning | BOHB | grid search |
 | Split | una sola | 5 a rotazione, 5 seed |
 | Cocktail | 13 regolarizzatori, scelti per dataset | 6, sempre tutti accesi |
@@ -332,7 +335,7 @@ Non si usano tagli che tolgono la model selection a una configurazione (per esem
 - **Griglie di dimensioni diverse:** il cocktail prova più combinazioni delle baseline.
 - **Griglia a pochi valori:** l'ottimo può cadere tra due valori o fuori dall'intervallo.
 - **Molti confronti:** 22 intervalli per dataset; con intervalli al 95%, circa uno può escludere lo zero per caso anche se nessun effetto esistesse. Per questo hanno un verdetto solo H1 e H2.
-- **Poca potenza:** con 5 differenze e test piccoli, molti confronti possono restare inconcludenti. "Non si distingue da zero" non vuol dire "nullo".
+- **Poca potenza:** con 5 differenze e test piccoli, molti confronti possono restare inconcludenti; con il margine di ±1, "trascurabile" richiede un intervallo largo meno di 2 punti. "Non si distingue da zero" non vuol dire "nullo".
 - **Epoche fisse:** niente early stopping.
 - **Generalità limitata:** 4 dataset, solo classificazione.
 - **Lavoro futuro:** altri regolarizzatori, a partire da Cut-Mix; la rete del paper; un dataset esterno al paper.
@@ -351,7 +354,7 @@ Non si usano tagli che tolgono la model selection a una configurazione (per esem
 
 **[DA COMPLETARE]** Per la consegna servono anche volume e pagine di ogni voce, con numerazione richiamata nel testo.
 
-1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. NeurIPS 2021. arXiv:2106.11189. Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets
+1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. NeurIPS 2021. arXiv:2106.11189. Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets (implementazione in https://github.com/automl/Auto-PyTorch, branch `regularization_cocktails`)
 2. Srivastava, N. et al. *Dropout: A Simple Way to Prevent Neural Networks from Overfitting*. JMLR 15, 2014.
 3. Ioffe, S., Szegedy, C. *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift*. ICML 2015. arXiv:1502.03167.
 4. Loshchilov, I., Hutter, F. *SGDR: Stochastic Gradient Descent with Warm Restarts*. ICLR 2017. arXiv:1608.03983.
@@ -361,3 +364,4 @@ Non si usano tagli che tolgono la model selection a una configurazione (per esem
 8. Nadeau, C., Bengio, Y. *Inference for the Generalization Error*. Machine Learning 52, 2003.
 9. Chen, T., Guestrin, C. *XGBoost: A Scalable Tree Boosting System*. KDD 2016. arXiv:1603.02754.
 10. He, K., Zhang, X., Ren, S., Sun, J. *Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification*. ICCV 2015. arXiv:1502.01852.
+11. Benavoli, A., Corani, G., Demšar, J., Zaffalon, M. *Time for a Change: a Tutorial for Comparing Multiple Classifiers Through Bayesian Analysis*. JMLR 18(77):1-36, 2017.

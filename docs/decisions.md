@@ -27,16 +27,15 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 04/12 | Verdetto solo per H1 e H2; gli altri confronti sono esplorativi (stime con intervallo al 95%) | 22 intervalli per dataset: circa uno può escludere lo zero per caso |
 | 04/12 | Pilota e controlli di correttezza solo su `fake_fold` e `digits`; niente MONK | prima del congelamento non si guarda nessun risultato sui 4 dataset, perché la validazione di un turno è il test di un altro |
 | 04/12 | Loss pesata: peso di classe × cross-entropy per esempio, media sul numero di esempi; spareggio di XGBoost con la log-loss pesata; i run divergenti non si scelgono mai | definizioni che mancavano; stessa regola per tutti i modelli |
+| 04/12 | Strumento: PyTorch | già usato in `data.py` e nella demo |
+| 04/12 | Definizioni come nel codice degli autori (Auto-PyTorch, branch `regularization_cocktails`, letto il 04/12). Livelli nascosti: lineare → BN → ReLU → Dropout. Dropout dopo ogni ReLU nascosta, stesso rate, mai sull'input. SWA: media dei pesi a fine ciclo (epoche 15, 45, 105), BN ricalcolata con `update_bn` sul training. SE: 3 snapshot a fine ciclo, media delle probabilità. SE+SWA: il terzo snapshot è il modello SWA. Mix-Up: γ ~ Beta(α, α) per batch, su ogni batch. Sostituisce le proposte su SWA, SE+SWA e Dropout | gli studenti vogliono le definizioni del paper; così H1 confronta la stessa implementazione |
+| 04/12 | Loss pesata come gli autori: `nn.CrossEntropyLoss(weight=w)` con la riduzione di default (divide per la somma dei pesi); pesi N / (K · n_c), uguali ai loro. Sostituisce la definizione della loss nella voce qui sopra | come nel codice degli autori |
+| 04/12 | Margine per "trascurabile / rilevante": ±1 punto di balanced accuracy (prima proposto ±2) | è la "region of practical equivalence" per il confronto tra classificatori in Benavoli et al. (JMLR 2017), che usano la stessa correzione di Nadeau e Bengio; scelto prima degli esperimenti |
 
 ## Da confermare insieme (prima di congelare)
 
 | Punto | Proposta attuale |
 | --- | --- |
-| Margine per "trascurabile / rilevante" | ±2 punti |
-| Strumento | PyTorch (già usato in `data.py` e demo) |
-| SWA | media dei pesi a fine epoca dall'epoca 46; BN ricalcolata (non verificato sul codice autori) |
-| SE + SWA insieme | media dei 3 snapshot, il terzo con i pesi SWA |
-| Dropout | solo sui livelli nascosti |
 | Calendario | nuova proposta in `proposal.md`, sezione "Tempi" |
 | Divisione del lavoro | Persona 1: dati, analisi, grafici. Persona 2: modello, regolarizzatori, grid search |
 
@@ -60,5 +59,10 @@ Claude (Anthropic) è stato usato per:
   studenti: ipotesi senza previsioni, verdetto solo per H1 e H2, pilota senza MONK, loss
   pesata, spareggi, run divergenti, riga PN/B0, riquadro di validazione nel poster, riferimenti
   a XGBoost e He; prova di `MLPClassifier` a 6 livelli su `digits` (script fuori dal repository).
+- lettura del codice degli autori (Auto-PyTorch, branch `regularization_cocktails`) per SWA, SE,
+  Dropout, BN, Mix-Up e loss pesata (04/12); trascrizione in `proposal.md` e qui delle
+  definizioni scelte dagli studenti ("come nel paper") e di PyTorch come strumento.
+- ricerca e verifica sul testo di Benavoli et al. (2017) del margine di 1 punto per il
+  confronto tra classificatori (04/12); il margine di ±1 è stato scelto dagli studenti.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.
