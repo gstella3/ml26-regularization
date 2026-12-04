@@ -2,6 +2,8 @@
 
 results.py stores whatever passes check_run(); it has no knowledge of the design.
 """
+import itertools
+
 from regabl.data import DATASETS, N_FOLDS
 
 # Regularizers (besides L2) and the parameter each one needs, if any.
@@ -9,16 +11,29 @@ REGULARIZERS = {"DO": "dropout", "BN": None, "SE": None, "SWA": None, "MU": "mix
 BASE_PARAMS = ("lr", "momentum", "weight_decay", "units")
 PARAM_NAMES = BASE_PARAMS + tuple(p for p in REGULARIZERS.values() if p)
 
+# Values of the grid search. Combinations are listed in this order (PARAM_NAMES,
+# then the order of the values): it breaks exact ties in model selection.
+GRID = {
+    "lr": (0.01, 0.03, 0.1),
+    "momentum": (0.5, 0.9),
+    "weight_decay": (0.0, 1e-4, 1e-3, 1e-2),
+    "units": (64, 256),
+    "dropout": (0.2, 0.5),
+    "mixup_alpha": (0.2, 1.0),
+}
+
 PHASE_SEEDS = {
     "search": (100,),
     "rerun": (101, 102, 103),
     "final": (0, 1, 2, 3, 4),
 }
+RERUN_TOP = 3  # best search combinations trained again with the rerun seeds
 
 # name -> (active regularizers, weight decay rule: "any", "zero" or "positive")
 _ALL = frozenset(REGULARIZERS)
 CONFIGS = {
     "B0": (frozenset(), "zero"),
+    "B0+L2": (frozenset(), "positive"),
     "B1": (frozenset(), "any"),
     **{f"B1+{r}": (frozenset([r]), "any") for r in REGULARIZERS},
     **{f"B0+{r}": (frozenset([r]), "zero") for r in REGULARIZERS},
@@ -26,9 +41,51 @@ CONFIGS = {
     **{f"CT-{r}": (_ALL - {r}, "positive") for r in REGULARIZERS},
     "CT-L2": (_ALL, "zero"),
 }
+_DECAY_RULES = {"any": lambda d: True, "zero": lambda d: d == 0, "positive": lambda d: d > 0}
 
-# These configurations reuse the search runs, with weight_decay = 0, of another one.
-SEARCH_FROM = {"B0": "B1", **{f"B0+{r}": f"B1+{r}" for r in REGULARIZERS}}
+# These configurations reuse the search runs of another one: same training and same
+# predictor, so the rows are identical; only the parameters allowed by the child's
+# grid are taken.
+SEARCH_FROM = {"B0": "B1", "B0+L2": "B1", **{f"B0+{r}": f"B1+{r}" for r in REGULARIZERS}}
+
+# SE and SWA only take copies of the weights at the end of the cycles: they change the
+# predictor, not the training.
+PREDICTOR_ONLY = frozenset({"SE", "SWA"})
+
+
+def _param_owner():
+    """Parameter name -> regularizer that uses it."""
+    return {param: reg for reg, param in REGULARIZERS.items() if param}
+
+
+def _grid_values(name):
+    """Values of one parameter; a clear error if the design forgot to give them."""
+    if name not in GRID:
+        raise ValueError(f"parameter {name!r} has no values in GRID")
+    return GRID[name]
+
+
+def _check_params(config, params):
+    """Raise ValueError if `params` is not a combination of the grid of `config`."""
+    if set(params) != set(PARAM_NAMES):
+        raise ValueError(f"params must have exactly the keys {PARAM_NAMES}")
+    active, decay_rule = CONFIGS[config]
+    for name in BASE_PARAMS:
+        if params[name] is None:
+            raise ValueError(f"{name} cannot be None")
+    for regularizer, name in REGULARIZERS.items():
+        if name and (params[name] is not None) != (regularizer in active):
+            expected = "a value" if regularizer in active else "None"
+            raise ValueError(f"{name} must be {expected} for config {config}")
+    for name in PARAM_NAMES:
+        values = _grid_values(name)
+        if params[name] is not None and params[name] not in values:
+            raise ValueError(f"{name} = {params[name]} is not in the grid {values}")
+    decay = params["weight_decay"]
+    if decay_rule == "zero" and decay != 0:
+        raise ValueError(f"config {config} requires weight_decay = 0")
+    if decay_rule == "positive" and decay <= 0:
+        raise ValueError(f"config {config} requires weight_decay > 0")
 
 
 def check_run(dataset, config, fold, phase, seed, params):
@@ -41,19 +98,39 @@ def check_run(dataset, config, fold, phase, seed, params):
         raise ValueError(f"fold must be in 0..{N_FOLDS - 1}")
     if seed not in PHASE_SEEDS.get(phase, ()):
         raise ValueError(f"seed {seed} is not valid for phase {phase!r}")
-    if set(params) != set(PARAM_NAMES):
-        raise ValueError(f"params must have exactly the keys {PARAM_NAMES}")
+    _check_params(config, params)
 
+
+def fits(config, params):
+    """True if `params` is one of the combinations searched for `config`."""
+    try:
+        _check_params(config, params)
+    except ValueError:
+        return False
+    return True
+
+
+def grid(config):
+    """All parameter combinations searched for `config`, in the fixed order of GRID."""
     active, decay_rule = CONFIGS[config]
-    for name in BASE_PARAMS:
-        if params[name] is None:
-            raise ValueError(f"{name} cannot be None")
-    for regularizer, name in REGULARIZERS.items():
-        if name and (params[name] is not None) != (regularizer in active):
-            expected = "a value" if regularizer in active else "None"
-            raise ValueError(f"{name} must be {expected} for config {config}")
-    decay = params["weight_decay"]
-    if decay_rule == "zero" and decay != 0:
-        raise ValueError(f"config {config} requires weight_decay = 0")
-    if decay_rule == "positive" and decay <= 0:
-        raise ValueError(f"config {config} requires weight_decay > 0")
+    owner = _param_owner()
+    choices = []
+    for name in PARAM_NAMES:
+        if name == "weight_decay":
+            values = [d for d in _grid_values(name) if _DECAY_RULES[decay_rule](d)]
+        elif name in owner and owner[name] not in active:
+            values = [None]
+        else:
+            values = list(_grid_values(name))
+        choices.append(values)
+    return [dict(zip(PARAM_NAMES, combo)) for combo in itertools.product(*choices)]
+
+
+def same_training(config_a, config_b):
+    """True if the two configurations train in the same way.
+
+    They may differ only in SE and SWA, that is in the predictor. A run of one with
+    given parameters and seed is then also a run of the other, if the parameters
+    belong to both grids: one training can write the rows of both.
+    """
+    return CONFIGS[config_a][0] - PREDICTOR_ONLY == CONFIGS[config_b][0] - PREDICTOR_ONLY

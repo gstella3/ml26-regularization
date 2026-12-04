@@ -51,6 +51,8 @@ def test_truncated_line_is_skipped(tmp_path):
     ("CT", {"dropout": 0.2, "mixup_alpha": 0.2, "weight_decay": 0}),
     ("CT-L2", {"dropout": 0.2, "mixup_alpha": 0.2}),
     ("CT-DO", {"dropout": 0.2, "mixup_alpha": 0.2}),
+    ("B1", {"lr": 0.05}),  # not in the grid
+    ("B0+L2", {"weight_decay": 0}),
 ])
 def test_inconsistent_params_rejected(config, params):
     with pytest.raises(ValueError):
@@ -58,7 +60,7 @@ def test_inconsistent_params_rejected(config, params):
 
 
 def test_every_config_has_valid_params():
-    assert len(exp.CONFIGS) == 19
+    assert len(exp.CONFIGS) == 20
     for config, (active, decay_rule) in exp.CONFIGS.items():
         record(config,
                weight_decay=0 if decay_rule == "zero" else 1e-3,
@@ -72,6 +74,7 @@ def test_design_can_change_without_touching_results(tmp_path, monkeypatch):
     # a new regularizer with its own parameter, and a new configuration
     monkeypatch.setitem(exp.REGULARIZERS, "CM", "cutmix_alpha")
     monkeypatch.setattr(exp, "PARAM_NAMES", exp.PARAM_NAMES + ("cutmix_alpha",))
+    monkeypatch.setitem(exp.GRID, "cutmix_alpha", (1.0,))
     monkeypatch.setitem(exp.CONFIGS, "B1+CM", (frozenset(["CM"]), "any"))
     new = record("B1+CM", cutmix_alpha=1.0)
     res.append_record(tmp_path, new)
@@ -121,6 +124,15 @@ def test_b0_reuses_search_runs_of_b1(tmp_path):
     assert all(r["config"] == "B0" and r["params"]["weight_decay"] == 0 for r in rows)
 
 
+def test_b0_l2_reuses_search_runs_of_b1_with_positive_decay(tmp_path):
+    res.append_record(tmp_path, record(weight_decay=0))
+    res.append_record(tmp_path, record(weight_decay=1e-4))
+    res.append_record(tmp_path, record(weight_decay=1e-2))
+    rows = res.load_selection_rows(tmp_path, "credit-g", "B0+L2", 0)
+    assert sorted(r["params"]["weight_decay"] for r in rows) == [1e-4, 1e-2]
+    assert all(r["config"] == "B0+L2" for r in rows)
+
+
 def test_load_all(tmp_path):
     assert res.load_all(tmp_path).empty
     res.append_record(tmp_path, record())
@@ -135,6 +147,10 @@ def test_curves(tmp_path):
     res.append_curve(tmp_path, record(), history)
     (row,) = res.read_curves(tmp_path, "credit-g", "B1", 0)
     assert row["val_loss"] == [0.5, 0.4]
+    res.append_curve(tmp_path, record(lr=0.1), {"val_loss": [0.123456, float("nan")]})
+    rounded = [r for r in res.read_curves(tmp_path, "credit-g", "B1", 0)
+               if r["params"]["lr"] == 0.1]
+    assert rounded[0]["val_loss"] == [0.1235, None]
     with pytest.raises(ValueError):
         res.append_curve(tmp_path, record(), {**history, "val_loss": [0.1]})
     with pytest.raises(ValueError):

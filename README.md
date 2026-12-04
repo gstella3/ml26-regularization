@@ -10,6 +10,7 @@ Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
 
     ml26-regularization/
     ├── pyproject.toml                nome del pacchetto e dipendenze
+    ├── requirements.txt              versioni esatte dell'ambiente
     ├── hyperparameters-setting.yaml  griglie e range esplorati (da compilare)
     ├── src/regabl/                   codice importabile (la logica sta qui)
     │   ├── data.py                   OpenML, split, preprocessing
@@ -45,7 +46,7 @@ Interfaccia e preprocessing: [docs/data.md](docs/data.md). `load_fold` richiede 
 `splits/`. Se mancano: `python scripts/make_splits.py`, poi commit. Non rigenerarli dopo
 l'inizio degli esperimenti.
 
-## 2. Esecuzione in locale (Linux)
+## 2. Esecuzione in locale (Linux o macOS)
 
 Prima volta:
 
@@ -53,10 +54,15 @@ Prima volta:
     cd ml26-regularization
     python3 -m venv .venv
     source .venv/bin/activate
+    pip install -r requirements.txt
     pip install -e .
 
-Senza GPU NVIDIA: prima di `pip install -e .` installare PyTorch solo CPU con il
-comando indicato su https://pytorch.org/get-started/locally/
+`requirements.txt` fissa le versioni esatte; nella sua intestazione: ambiente d'origine, versioni
+di Python richieste e sistemi su cui è stato verificato. `pyproject.toml` elenca solo i nomi dei
+pacchetti.
+
+Su Linux senza GPU NVIDIA: prima di `pip install -r requirements.txt` installare PyTorch
+solo CPU, della stessa versione, con il comando indicato su https://pytorch.org/get-started/locally/
 
 Ogni volta:
 

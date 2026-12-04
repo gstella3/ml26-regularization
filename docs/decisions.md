@@ -33,6 +33,10 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 04/12 | Margine per "trascurabile / rilevante": ±1 punto di balanced accuracy (prima proposto ±2) | è la "region of practical equivalence" per il confronto tra classificatori in Benavoli et al. (JMLR 2017), che usano la stessa correzione di Nadeau e Bengio; scelto prima degli esperimenti |
 | 04/12 | Dropout dopo la ReLU dei livelli nascosti pari, escluso l'ultimo (con 6 livelli: dopo il 2° e il 4°). Sostituisce "Dropout dopo ogni ReLU nascosta" nella voce sulle definizioni | nel codice degli autori il Dropout è uno per blocco (dopo i livelli 2, 4, 6 e 8 su 9): la lettura precedente era sbagliata. Prova su `digits` in `proposal.md` |
 | 04/12 | L2 solo sui pesi, dichiarata come differenza dal paper (gli autori applicano il weight decay di AdamW a tutti i parametri) | è la L2 classica della baseline del corso |
+| 04/12 | La configurazione B0+WD (voce del 04/12 qui sopra, "da implementare") è implementata in `experiments.py` e `results.py` con il nome `B0+L2` (λ > 0, ricerca presa da B1) | stesso nome del regolarizzatore usato in `CT-L2` |
+| 04/12 | Griglie in `experiments.py` (`GRID`, `grid()`): le combinazioni hanno un ordine fisso, che decide gli spareggi esatti nella selezione; `check_run` rifiuta i valori fuori griglia; un test controlla le combinazioni per configurazione e i totali della proposta (28.640, 20.960) | una sola definizione delle griglie, verificata contro la proposta |
+| 04/12 | Versioni esatte in `requirements.txt` (`pip freeze` del `.venv`, macOS, Python 3.14.4; serve Python ≥ 3.12, verificato anche per Linux); in `pyproject.toml` solo i nomi, con `xgboost` aggiunto | la specifica chiede che i risultati siano replicabili |
+| 04/12 | Curve per epoca arrotondate a 4 decimali | servono solo per i grafici; file più piccoli per lo zip |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -74,5 +78,13 @@ Claude (Anthropic) è stato usato per:
 - verifica della pubblicazione del paper (04/12): atti di NeurIPS 2021 (vol. 34, pp. 23928-23941);
   confronto delle righe dei nostri 4 dataset nelle Tabelle 2 e 11 tra l'estratto in
   `docs/reference/` (arXiv v2) e la versione pubblicata: valori identici.
+- fase 1 del codice (04/12), approvata dagli studenti prima di iniziare: ambiente `.venv` e
+  `requirements.txt`; esecuzione dei test esistenti, anche con i dati OpenML; griglie,
+  `B0+L2`, `fits`, `same_training` e `RERUN_TOP` in `experiments.py`; riuso delle ricerche
+  generalizzato e curve arrotondate in `results.py`; `tests/test_experiments.py`;
+  aggiornamento di README, `results.md` e `docs/README.md`. Poi code review del codice della
+  fase 1 e correzioni richieste dagli studenti: errore chiaro per un parametro senza valori in
+  `GRID`, verifica di `requirements.txt` per Linux con Python 3.12 e 3.13 (`pip install
+  --dry-run`), rimandi nel registro e nel README.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

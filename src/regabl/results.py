@@ -28,6 +28,7 @@ from regabl import experiments as exp
 
 SCHEMA = 1
 CURVE_KEYS = ("train_loss", "train_bacc", "val_loss", "val_bacc")  # usual curves
+CURVE_DECIMALS = 4  # curves are only plotted: rounding keeps the files small
 ID_COLUMNS = ("dataset", "config", "fold", "phase", "seed")
 INFO_COLUMNS = ("seconds", "commit", "device")
 
@@ -165,13 +166,14 @@ def load_selection_rows(root, dataset, config, fold):
     """search and rerun records of one configuration, for model selection.
 
     Configurations listed in experiments.SEARCH_FROM also get the search runs of
-    their parent that have weight_decay = 0. Test results are never returned.
+    their parent whose parameters belong to their own grid. Test results are never
+    returned.
     """
     rows = []
     parent = exp.SEARCH_FROM.get(config)
     if parent:
         for row in read_records(result_path(root, dataset, parent, fold)):
-            if row["phase"] == "search" and row["params"]["weight_decay"] == 0:
+            if row["phase"] == "search" and exp.fits(config, row["params"]):
                 rows.append({**row, "config": config})
     rows += read_records(result_path(root, dataset, config, fold))
     unique = {run_key(r["phase"], r["seed"], r["params"]): r
@@ -207,7 +209,7 @@ def append_curve(root, record, history):
     """Save the per-epoch values of a search or rerun run.
 
     `history` maps a name (usually those in CURVE_KEYS) to a list of values;
-    all lists must have the same length.
+    all lists must have the same length. Values are rounded to CURVE_DECIMALS.
     """
     if record["phase"] == "final":
         raise ValueError("curves are saved only for search and rerun")
@@ -218,7 +220,8 @@ def append_curve(root, record, history):
     for name, values in history.items():
         if name in row:
             raise ValueError(f"reserved curve name {name!r}")
-        row[name] = [_number(v) for v in values]
+        numbers = (_number(v) for v in values)
+        row[name] = [None if v is None else round(v, CURVE_DECIMALS) for v in numbers]
     path = result_path(root, row["dataset"], row["config"], row["fold"], kind="curves")
     _append_line(path, row)
     return path

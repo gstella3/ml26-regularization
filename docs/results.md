@@ -1,7 +1,8 @@
 # Formato dei risultati
 
 Codice: `src/regabl/results.py` (file e metriche), `src/regabl/experiments.py` (disegno degli
-esperimenti). Test: `tests/test_results.py`. Ultimo aggiornamento: 01/12/2026.
+esperimenti). Test: `tests/test_results.py`, `tests/test_experiments.py`. Ultimo aggiornamento:
+04/12/2026.
 
 ## 1. Scopo
 
@@ -56,19 +57,24 @@ Si usa JSON Lines: pochi file, una riga per run, ripresa dopo un'interruzione.
 | `rerun` (3 migliori) | 101-103 | training | sì | sì | `null` |
 | `final` | 0-4 | training + validazione | sì | `null` | sì |
 
-Curve: `train_loss`, `train_bacc`, `val_loss`, `val_bacc`, un valore per epoca.
+Curve: `train_loss`, `train_bacc`, `val_loss`, `val_bacc`, un valore per epoca, arrotondato a
+4 decimali (`CURVE_DECIMALS`): servono solo per i grafici.
 
 ## 5. Regole per il training
 
-- **Configurazioni** (definite in `experiments.py`): `B0`, `B1`, `B1+DO`, `B1+BN`, `B1+SE`, `B1+SWA`, `B1+MU`, `B0+DO`,
-  `B0+BN`, `B0+SE`, `B0+SWA`, `B0+MU`, `CT`, `CT-DO`, `CT-BN`, `CT-SE`, `CT-SWA`,
-  `CT-MU`, `CT-L2`.
-- **B0 e B0+X:** i run `search` non si ripetono (sono quelli di B1 e B1+X con
-  `weight_decay` 0). `rerun` e `final` si scrivono sotto `B0` e `B0+X`.
+- **Configurazioni** (definite in `experiments.py`): `B0`, `B0+L2`, `B1`, `B1+DO`, `B1+BN`,
+  `B1+SE`, `B1+SWA`, `B1+MU`, `B0+DO`, `B0+BN`, `B0+SE`, `B0+SWA`, `B0+MU`, `CT`, `CT-DO`,
+  `CT-BN`, `CT-SE`, `CT-SWA`, `CT-MU`, `CT-L2`.
+- **Parametri:** solo valori di `GRID`; `grid(config)` dà le combinazioni di una
+  configurazione in un ordine fisso, che decide gli spareggi esatti nella selezione.
+- **B0, B0+L2 e B0+X** (`SEARCH_FROM`): i run `search` non si ripetono. Sono quelli di B1 e
+  B1+X con i parametri ammessi dalla propria griglia (`weight_decay` 0 per B0 e B0+X, > 0 per
+  B0+L2). `rerun` e `final` si scrivono sotto il proprio nome.
 - **Metriche:** balanced accuracy come frazione; `loss` = cross-entropy pesata, calcolata
   a fine training senza Dropout né Mix-Up.
-- **SE e SWA:** metriche del predittore finale. Se riusano lo stesso training, scrivono
-  comunque la propria riga sotto la propria configurazione.
+- **SE e SWA:** metriche del predittore finale. Due configurazioni che differiscono solo per
+  SE e SWA si addestrano allo stesso modo (`same_training`): un addestramento scrive la riga
+  di ciascuna, sotto la propria configurazione.
 
 ### Se cambiano gli esperimenti
 
@@ -76,9 +82,10 @@ Si modifica solo `experiments.py`; `results.py` e il formato dei file restano ug
 
 | Cambiamento | Dove |
 | --- | --- |
-| nuovo regolarizzatore | `REGULARIZERS` (nome e parametro, o `None`); entra in `B0+X`, `B1+X`, `CT`, `CT-X` |
+| nuovo regolarizzatore | `REGULARIZERS` (nome e parametro, o `None`) e `GRID` per il parametro; entra in `B0+X`, `B1+X`, `CT`, `CT-X` |
 | nuova o diversa configurazione | `CONFIGS` (e `SEARCH_FROM` se riusa run di un'altra) |
-| altri seed | `PHASE_SEEDS` |
+| valori delle griglie | `GRID` |
+| altri seed, quante combinazioni si ripetono | `PHASE_SEEDS`, `RERUN_TOP` |
 | nuovo iperparametro comune | `BASE_PARAMS` |
 | nuova metrica | niente da cambiare: basta aggiungerla a `train`, `val`, `test` |
 | nuovo dataset | `data.py` (`TASK_IDS`, `EXPECTED_SHAPES`) e `scripts/make_splits.py` |
@@ -106,11 +113,20 @@ Attenzione:
 ## 7. Verifiche e risultati
 
 `tests/test_results.py` copre: scrittura e rilettura, duplicati, riga troncata, parametri
-incoerenti con la configurazione, regole delle fasi, riuso di B1 per B0, tabella
-complessiva, curve, aggiunta di un regolarizzatore e metriche extra.
+incoerenti con la configurazione o fuori griglia, regole delle fasi, riuso di B1 per B0 e
+B0+L2, tabella complessiva, curve e arrotondamento, aggiunta di un regolarizzatore e metriche
+extra.
 
-Versione attuale (01/12/2026): 18 test passati solo nell'ambiente di Claude, con un
-sostituto di `torch`. **Da eseguire sul portatile.**
+`tests/test_experiments.py` controlla il disegno contro `proposal.md`: combinazioni per
+configurazione, totale di 28.640 addestramenti (20.960 condividendo quelli che differiscono
+solo per SE e SWA), validità e ordine delle griglie, regole di `weight_decay`, valori fuori
+griglia, errore chiaro per un parametro senza valori in `GRID`, riuso delle ricerche,
+`same_training`.
+
+Versione attuale (04/12/2026, Apple M2, macOS, Python 3.14.4, versioni in
+`requirements.txt`): `pytest` 71 superati e 4 saltati; `RUN_OPENML_TESTS=1 pytest
+tests/test_data.py` 19 superati. Prova a mano: con un valore di learning rate in più, i test
+dei conteggi falliscono come atteso.
 
 Versione precedente (30/11/2026, portatile Linux, Python 3.12.3): `pytest` 32 superati e
 4 saltati; prova di integrazione con dati reali di credit-g riuscita (riga salvata,
@@ -119,6 +135,5 @@ riletta e saltata al secondo avvio).
 ## 8. Limiti e punti aperti
 
 - Nessun blocco contro due processi che scrivono nello stesso file.
-- Non si controlla che i valori appartengano alle griglie.
 - Non ancora provato con il training del progetto né su Google Drive.
 - La demo (`run_experiments.py`) non usa questo formato.

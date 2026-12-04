@@ -159,7 +159,7 @@ Totale: **28.640 addestramenti** da 105 epoche (4 dataset × 5 turni), al massim
   - si addestra ogni combinazione sul training (seed 100) e la si valuta sulla validazione;
   - le 3 migliori si riaddestrano con i seed 101-103;
   - vince quella con la media migliore sui 4 seed. Con validazioni piccole (200 esempi su credit-g), un seed solo farebbe scegliere in parte il rumore;
-  - ogni configurazione fa la propria selezione: il riuso dei run (B0 e B0+WD da B1; SE e SWA dagli stessi addestramenti) riguarda solo gli addestramenti, mai le scelte.
+  - ogni configurazione fa la propria selezione: il riuso dei run (B0 e B0 + L2 da B1; SE e SWA dagli stessi addestramenti) riguarda solo gli addestramenti, mai le scelte.
 - **Griglie fisse.** Non si allargano guardando i risultati dei turni, perché la validazione di un turno è il test di un altro. Si riporta quante volte il valore vincente cade al bordo. Il pilota serve solo a controllare codice e tempi e non usa i 4 dataset: gira su `fake_fold` (dati casuali con le stesse dimensioni) e su `digits`. Così prima del congelamento non si guarda nessun risultato sui dati degli esperimenti.
 - **Stima finale (model assessment).** La combinazione vincente si riaddestra su training + validazione con i seed 0-4 e si valuta sul test, una volta sola. Il test non entra in nessuna scelta. La stima riguarda la procedura di selezione, non un singolo modello finale: gli iperparametri possono cambiare tra i turni.
 - **Cosa si riporta.** Balanced accuracy ed errore (1 − balanced accuracy) di:
