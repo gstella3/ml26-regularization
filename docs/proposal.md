@@ -355,7 +355,7 @@ Non si usano tagli che tolgono la model selection a una configurazione (per esem
 
 **[DA COMPLETARE]** Per la consegna servono anche volume e pagine di ogni voce, con numerazione richiamata nel testo.
 
-1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. NeurIPS 2021. arXiv:2106.11189. Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets (implementazione in https://github.com/automl/Auto-PyTorch, branch `regularization_cocktails`)
+1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. In *Advances in Neural Information Processing Systems 34* (NeurIPS 2021), pp. 23928-23941, 2021. Versione pubblicata: https://proceedings.neurips.cc/paper_files/paper/2021/hash/c902b497eb972281fb5b4e206db38ee6-Abstract.html (l'appendice, con le Tabelle 4 e 9-13, è nel materiale supplementare). Preprint: arXiv:2106.11189. Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets (implementazione in https://github.com/automl/Auto-PyTorch, branch `regularization_cocktails`)
 2. Srivastava, N. et al. *Dropout: A Simple Way to Prevent Neural Networks from Overfitting*. JMLR 15, 2014.
 3. Ioffe, S., Szegedy, C. *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift*. ICML 2015. arXiv:1502.03167.
 4. Loshchilov, I., Hutter, F. *SGDR: Stochastic Gradient Descent with Warm Restarts*. ICLR 2017. arXiv:1608.03983.

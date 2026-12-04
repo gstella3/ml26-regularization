@@ -71,5 +71,8 @@ Claude (Anthropic) è stato usato per:
   correzioni applicate su richiesta degli studenti: posizione del Dropout, L2 solo sui pesi
   dichiarata come differenza, confronto tra λ e il weight decay del paper. Schemi del training e
   delle configurazioni mostrati in chat.
+- verifica della pubblicazione del paper (04/12): atti di NeurIPS 2021 (vol. 34, pp. 23928-23941);
+  confronto delle righe dei nostri 4 dataset nelle Tabelle 2 e 11 tra l'estratto in
+  `docs/reference/` (arXiv v2) e la versione pubblicata: valori identici.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.
