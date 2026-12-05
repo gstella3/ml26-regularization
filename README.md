@@ -22,12 +22,17 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     │   ├── search.py                 protocollo di un turno: ricerca, scelta, stima finale
     │   ├── xgb.py                    XGBoost con lo stesso protocollo (riferimento)
     │   ├── hyperparameters.py        contenuto di hyperparameters-setting.yaml
+    │   ├── selection.py              scelta della vincente nell'analisi (da sostituire con search, fase 5)
+    │   ├── analysis.py               confronti, intervalli, ipotesi
+    │   ├── figures.py                tabella principale e grafici
+    │   ├── paper.py                  numeri del paper (Tabelle 2 e 11, Figure 3 e 6)
     │   └── demo.py                   demo iniziale (non più usata)
     ├── scripts/
     │   ├── make_splits.py            crea splits/ (una volta sola)
     │   ├── check_model.py            controlli una tantum su digits e dati casuali
     │   ├── write_hyperparameters.py  riscrive hyperparameters-setting.yaml
-    │   └── run_experiments.py        unico punto di ingresso per i run
+    │   ├── run_experiments.py        unico punto di ingresso per i run
+    │   └── run_analysis.py           tabelle e confronti dai risultati
     ├── splits/                       assegnazione degli esempi alle 5 parti (in Git)
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
@@ -35,9 +40,9 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     ├── tests/                        test con pytest
     └── results/                      risultati (results/raw/ non va in Git)
 
-Modulo previsto in `src/regabl/` (non ancora creato): `analysis.py`.
 Rete, training e regolarizzatori: [docs/model.md](docs/model.md) e
-[docs/regularizers.md](docs/regularizers.md).
+[docs/regularizers.md](docs/regularizers.md); analisi: [docs/analysis.md](docs/analysis.md)
+(scritta il 03/12, da aggiornare alle regole del 04-05/12 nella fase 5).
 
 Regole:
 

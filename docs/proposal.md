@@ -265,7 +265,7 @@ Questi valori entrano nella tabella principale come riferimento allo stato dell'
 
 Tempi misurati: [search.md](search.md), sezione 8. La griglia è molto più piccola dello spazio cercato dal paper con BOHB: lo si dichiara. In tabella compaiono due righe: XGBoost del paper (una sola split) e XGBoost nostro (5 turni).
 
-Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è un confronto diretto. Come riferimento si usa la frequenza con cui la ricerca del paper sceglie ciascun regolarizzatore: dalla Figura 3 SE 72,5%, BN 62,5%, WD 57,5%, DO 35%; SWA e Mix-Up non compaiono lì (solo ingredienti ≥ 30%) e si leggono dalla Figura 6 (circa 9 dataset su 40 ciascuno, lettura approssimata).
+Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è un confronto diretto. Come riferimento si usa la frequenza con cui la ricerca del paper sceglie ciascun regolarizzatore: dalla Figura 3 SE 72,5%, BN 62,5%, WD 57,5%, DO 35%; SWA e Mix-Up non compaiono lì (solo ingredienti ≥ 30%): dalla Figura 6, 9 dataset su 40 ciascuno (22,5%, letti dalle barre).
 
 ## Grafici
 

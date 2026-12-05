@@ -17,6 +17,12 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 30/11 | Risultati in JSON Lines, un file per (dataset, config, turno): [results.md](results.md) | meno file di un JSON per run, ripresa semplice |
 | 30/11 | Deadline: 14 dicembre 2026 alle 9:00 | data aggiornata dal corso |
 | 01/12 | Disegno degli esperimenti in `experiments.py`, separato dal formato dei risultati | poter cambiare gli esperimenti senza toccare `results.py` |
+| 03/12 | Margine ±2 punti di balanced accuracy, uguale per tutti i dataset: differenza trascurabile se l'intervallo al 95% sta in ±2, rilevante se sta tutto fuori da ±2 sullo stesso lato, altrimenti inconcludente | soglia fissata prima di vedere i risultati; vale per H2, H3 e per le etichette dei confronti (H1 ha soglie proprie) |
+| 03/12 | Se mancano run l'analisi si ferma e li elenca | niente calcoli su dati parziali |
+| 03/12 | `CT-L2` confrontato con `CT`: misura il contributo della L2 nel cocktail (sesto confronto di H3) | coerente con le 24 coppie della proposta |
+| 03/12 | Scelta della vincitrice in `selection.py`: validazione media sui 4 seed, a parità loss | stessa regola per ricerca e analisi |
+| 03/12 | Numeri del paper verificati sul PDF (Tabelle 2, 9, 11; Figure 3 e 6) e `paper.VERIFIED = True` | servivano per H1, confronto e figure |
+| 03/12 | Paper di partenza: Kadra et al., NeurIPS 34, 2021, pp. 23928-23941; si usa la versione arXiv v2 (5/11/2021, con intestazione NeurIPS), non la v1 (titolo diverso) | la Tabella 2 coincide con quella degli atti; la Tabella 11 sta nell'appendice e non è stata confrontata con la versione degli atti |
 | 04/12 | Tolta l'ipotesi H3: gli esperimenti 8-13 (leave-one-out) restano e si riportano come stime con intervallo al 95%, senza verdetto | con test di circa 200 esempi (credit-g, cnae-9) l'intervallo è più largo del margine di ±2: H3 sarebbe risultata quasi sempre inconcludente |
 | 04/12 | H1 su SWA: si prevede che il crollo del paper **non** si ripeta; esito separato per ciascun effetto | nel paper SWA dà 2,57 su un dataset binario (sotto il 50% di un classificatore costante); con la previsione precedente H1 contraddiceva H2, perché il cocktail ha sempre SWA acceso |
 | 04/12 | MLP con 6 livelli nascosti (invece di 3) e inizializzazione He | capacità più vicina al paper; con l'inizializzazione di default e SGD una rete a 6 livelli non impara (prova su `digits`) |
@@ -75,7 +81,7 @@ Claude (Anthropic) è stato usato per:
 - configurazione del repository, README, notebook Colab;
 - codice della demo (`demo.py`, `run_experiments.py`, `test_split.py`);
 - `data.py`, `make_splits.py`, `test_data.py`;
-- `results.py`, `experiments.py`, `test_results.py`;
+- `results.py`, `experiments.py`, `selection.py`, `paper.py`, `analysis.py`, `figures.py`, `run_analysis.py` e relativi test (le figure del poster sono generate dal codice; impaginazione e testi del poster sono degli studenti);
 - documentazione in `docs/` e `CLAUDE.md`, compreso il riordino del 29/11;
 - revisione critica del disegno sperimentale e proposte di soluzione (04/12, in chat; codice
   solo come esempio: loss pesata e arrotondamento delle curve); trascrizione in `proposal.md`
@@ -158,5 +164,11 @@ Claude (Anthropic) è stato usato per:
   tutto"): XGBoost facoltativo nell'import del pacchetto, ordine degli import letto da
   `sys.modules`, default di XGBoost scritti in `FIXED` con un test (modelli identici bit per bit
   a prima), numeri tolti dai documenti dove erano ripetuti.
+- unione del ramo `feature/analysis` in `feature/proposal` (05/12), chiesta dagli studenti
+  ("se c'è già qualcosa di scritto in altri branch mettili nel mio"): codice e test
+  dell'analisi presi senza modifiche; conflitti risolti solo nei documenti (README,
+  `docs/README.md`, `proposal.md`, questo registro, dove le voci del 03/12 sono rimaste prima
+  di quelle del 04/12); nota in `analysis.md` che le sue regole sono da aggiornare (fase 5).
+  Gli altri rami non sono stati modificati.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.
