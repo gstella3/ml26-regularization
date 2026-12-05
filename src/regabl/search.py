@@ -55,7 +55,7 @@ def search_plan(configs):
     return [(regs, params, served) for (regs, _), (params, served) in plan.items()]
 
 
-def _valid(row):
+def is_valid(row):
     """A run is valid if its validation metrics are finite (a diverged run is not)."""
     val = row["val"]
     return val is not None and val["bacc"] is not None and val["loss"] is not None
@@ -73,7 +73,7 @@ def _grid_position(config):
     return rank
 
 
-def _order(bacc, loss, rank):
+def order_key(bacc, loss, rank):
     """Sort key: higher balanced accuracy, then lower loss, then grid order.
 
     The balanced accuracy is rounded: the same fraction of correct examples per class
@@ -90,8 +90,8 @@ def top_combinations(rows, config, k=None):
     """
     k = exp.RERUN_TOP if k is None else k
     rank = _grid_position(config)
-    search = [r for r in rows if r["phase"] == "search" and _valid(r)]
-    search.sort(key=lambda r: _order(r["val"]["bacc"], r["val"]["loss"], rank(r["params"])))
+    search = [r for r in rows if r["phase"] == "search" and is_valid(r)]
+    search.sort(key=lambda r: order_key(r["val"]["bacc"], r["val"]["loss"], rank(r["params"])))
     return [r["params"] for r in search[:k]]
 
 
@@ -112,11 +112,11 @@ def select_winner(rows, config):
         runs = [by_run.get((seed, frozen(params))) for seed in seeds]
         if any(run is None for run in runs):
             raise ValueError(f"{config}: runs missing for {params}")
-        if not all(_valid(run) for run in runs):
+        if not all(is_valid(run) for run in runs):
             continue
         bacc = sum(run["val"]["bacc"] for run in runs) / len(runs)
         loss = sum(run["val"]["loss"] for run in runs) / len(runs)
-        key = _order(bacc, loss, rank(params))
+        key = order_key(bacc, loss, rank(params))
         if best is None or key < best[0]:
             best = (key, params)
     return None if best is None else best[1]

@@ -27,3 +27,9 @@ def test_file_states_the_design_of_the_proposal():
     assert "[15, 45, 105]" in regularizers["SE"] and "probabilities" in regularizers["SE"]
     assert "[15, 45]" in regularizers["SE+SWA"]
     assert "(i + 1) mod 5" in content["model_selection"]["split"]
+    boosting = content["xgboost"]
+    assert boosting["grid"] == {"learning_rate": [0.03, 0.1, 0.3], "max_depth": [3, 6, 10],
+                                "n_estimators": [100, 300]}
+    assert boosting["combinations"] == 18
+    assert boosting["model_selection"]["search_seed"] == 100
+    assert boosting["model_assessment"]["seeds"] == [0]

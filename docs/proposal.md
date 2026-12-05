@@ -257,13 +257,13 @@ Questi valori entrano nella tabella principale come riferimento allo stato dell'
 
 **XGBoost con il nostro protocollo.** Perché il confronto con il nostro MLP avvenga sugli stessi test, XGBoost si riesegue anche così:
 
-- stessi 5 turni e stesso preprocessing (`load_fold`);
+- stessi 5 turni e stesso preprocessing (`load_fold`): categoriche in one-hot, mentre il paper per XGBoost usa la codifica ordinale (conta solo su credit-g, l'unico con feature categoriche);
 - griglia: learning rate {0,03; 0,1; 0,3} × profondità massima {3; 6; 10} × alberi {100; 300}, cioè 18 combinazioni;
 - pesi di classe come `sample_weight`, come la cross-entropy pesata;
 - scelta sulla balanced accuracy di validazione (a parità, la log-loss pesata di validazione, come per l'MLP), riaddestramento su training + validazione, un run sul test per turno (senza sottocampionamento XGBoost è deterministico);
 - risultati in un file separato, perché `results.py` descrive solo l'MLP.
 
-Bastano pochi minuti su CPU. La griglia è molto più piccola dello spazio cercato dal paper con BOHB: lo si dichiara. In tabella compaiono due righe: XGBoost del paper (una sola split) e XGBoost nostro (5 turni).
+Tempi misurati: [search.md](search.md), sezione 8. La griglia è molto più piccola dello spazio cercato dal paper con BOHB: lo si dichiara. In tabella compaiono due righe: XGBoost del paper (una sola split) e XGBoost nostro (5 turni).
 
 Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è un confronto diretto. Come riferimento si usa la frequenza con cui la ricerca del paper sceglie ciascun regolarizzatore: dalla Figura 3 SE 72,5%, BN 62,5%, WD 57,5%, DO 35%; SWA e Mix-Up non compaiono lì (solo ingredienti ≥ 30%) e si leggono dalla Figura 6 (circa 9 dataset su 40 ciascuno, lettura approssimata).
 

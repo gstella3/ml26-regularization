@@ -5,6 +5,7 @@ tests/test_hyperparameters.py checks that it matches the code.
 """
 from regabl import experiments as exp
 from regabl import train as tr
+from regabl import xgb
 from regabl.data import N_FOLDS, SPLIT_SEED
 from regabl.model import N_HIDDEN, dropout_after
 
@@ -87,5 +88,28 @@ def describe():
             "training_set": "training + validation",
             "seeds": list(exp.PHASE_SEEDS["final"]),
             "evaluated_on": "test part, once",
+        },
+        "xgboost": {
+            "model": "XGBClassifier (version in requirements.txt), same folds and "
+                     "preprocessing as the MLP",
+            "grid": {name: list(values) for name, values in xgb.GRID.items()},
+            "combinations": len(xgb.grid()),
+            "fixed": {**xgb.FIXED, "random_state": "seed of the run",
+                      "early_stopping": False},
+            "other_parameters": "XGBoost defaults (version in requirements.txt)",
+            "objective": "binary:logistic with 2 classes, multi:softprob otherwise",
+            "sample_weight": "class weights N / (K * n_c) of the training set",
+            "model_selection": {
+                "search_seed": xgb.PHASE_SEEDS["search"],
+                "rerun": "none: without sampling the result does not depend on the seed",
+                "metric": "validation balanced accuracy",
+                "ties": ["balanced accuracy compared to 10 decimal places",
+                         "lower validation weighted log-loss", "order of the grid"],
+            },
+            "model_assessment": {
+                "training_set": "training + validation",
+                "seeds": [xgb.PHASE_SEEDS["final"]],
+                "evaluated_on": "test part, once",
+            },
         },
     }

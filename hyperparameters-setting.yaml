@@ -214,3 +214,49 @@ model_assessment:
   - 3
   - 4
   evaluated_on: test part, once
+xgboost:
+  model: XGBClassifier (version in requirements.txt), same folds and preprocessing as the MLP
+  grid:
+    learning_rate:
+    - 0.03
+    - 0.1
+    - 0.3
+    max_depth:
+    - 3
+    - 6
+    - 10
+    n_estimators:
+    - 100
+    - 300
+  combinations: 18
+  fixed:
+    tree_method: hist
+    n_jobs: 1
+    subsample: 1.0
+    colsample_bytree: 1.0
+    colsample_bylevel: 1.0
+    colsample_bynode: 1.0
+    reg_lambda: 1.0
+    reg_alpha: 0.0
+    min_child_weight: 1.0
+    gamma: 0.0
+    max_bin: 256
+    max_delta_step: 0.0
+    random_state: seed of the run
+    early_stopping: false
+  other_parameters: XGBoost defaults (version in requirements.txt)
+  objective: binary:logistic with 2 classes, multi:softprob otherwise
+  sample_weight: class weights N / (K * n_c) of the training set
+  model_selection:
+    search_seed: 100
+    rerun: 'none: without sampling the result does not depend on the seed'
+    metric: validation balanced accuracy
+    ties:
+    - balanced accuracy compared to 10 decimal places
+    - lower validation weighted log-loss
+    - order of the grid
+  model_assessment:
+    training_set: training + validation
+    seeds:
+    - 0
+    evaluated_on: test part, once

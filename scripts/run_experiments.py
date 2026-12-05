@@ -2,10 +2,12 @@
 
     python scripts/run_experiments.py --jobs 8                       # everything
     python scripts/run_experiments.py --datasets phoneme --folds 0 1 # a part
+    python scripts/run_experiments.py --models xgb                   # XGBoost only
     python scripts/run_experiments.py --fake --datasets credit-g --folds 0   # pilot
 
-Each (dataset, fold) is one task, run by one process with one thread. Runs already
-saved are skipped: after an interruption (Ctrl-C included), run the same command again.
+Each (dataset, fold) is one task, run by one process with one thread: first XGBoost,
+then the MLP. Runs already saved are skipped: after an interruption (Ctrl-C included),
+run the same command again.
 """
 import argparse
 import signal
@@ -13,27 +15,36 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-import torch
-
-from regabl import results as res
-from regabl import search
+from regabl import results as res  # regabl first: it loads XGBoost before PyTorch
+from regabl import search, xgb
 from regabl.data import DATASETS, EXPECTED_SHAPES, N_FOLDS, fake_fold, load_fold, load_raw
 
+import torch  # noqa: E402,I001  (after regabl, see src/regabl/__init__.py)
 
-def run_task(root, dataset, fold, fake, device, commit):
-    """One (dataset, fold); runs in a worker process."""
+
+MODELS = ("xgb", "mlp")  # order of the runs inside a task
+
+
+def run_task(root, dataset, fold, fake, device, commit, models=MODELS):
+    """One (dataset, fold); runs in a worker process. XGBoost always runs on the CPU."""
     torch.set_num_threads(1)
 
     def log(message):
         print(f"[{dataset} fold {fold}] {message}", flush=True)
 
     start = time.perf_counter()
-    summary = search.run_fold(root, dataset, fold, load=fake_fold if fake else load_fold,
-                              device=device, commit=commit, log=log)
-    missing = [c for c, params in summary.winners.items() if params is None]
+    load = fake_fold if fake else load_fold
+    winners = {}
+    if "xgb" in models:
+        winners.update(xgb.run_fold(root, dataset, fold, load=load, commit=commit,
+                                    log=log).winners)
+    if "mlp" in models:
+        winners.update(search.run_fold(root, dataset, fold, load=load, device=device,
+                                       commit=commit, log=log).winners)
+    missing = [c for c, params in winners.items() if params is None]
     log(f"finished in {(time.perf_counter() - start) / 60:.1f} min; "
         f"configurations without a winner: {missing or 'none'}")
-    return summary
+    return winners
 
 
 def ignore_interrupt():
@@ -57,7 +68,8 @@ def run_parallel(tasks, jobs, args, root, commit):
     failed = []
     pool = ProcessPoolExecutor(max_workers=jobs, initializer=ignore_interrupt)
     try:
-        futures = {pool.submit(run_task, root, d, f, args.fake, args.device, commit): (d, f)
+        futures = {pool.submit(run_task, root, d, f, args.fake, args.device, commit,
+                               args.models): (d, f)
                    for d, f in tasks}
         for future in as_completed(futures):
             try:
@@ -79,17 +91,20 @@ def main():
     parser.add_argument("--datasets", nargs="+", default=list(DATASETS), choices=DATASETS)
     parser.add_argument("--folds", nargs="+", type=int, default=list(range(N_FOLDS)),
                         choices=range(N_FOLDS))
+    parser.add_argument("--models", nargs="+", default=list(MODELS), choices=MODELS,
+                        help="xgb, mlp or both (default); in a task XGBoost runs first")
     parser.add_argument("--jobs", type=int, default=1, help="processes in parallel")
     parser.add_argument("--out", help="results folder (default: results, or results/pilot "
                                       "with --fake)")
     parser.add_argument("--device", default="cpu", choices=("cpu", "cuda", "mps"),
-                        help="cpu (default; see docs/decisions.md, 05/12)")
+                        help="for the MLP: cpu (default; see docs/decisions.md, 05/12)")
     parser.add_argument("--fake", action="store_true",
                         help="pilot: random data with the real sizes (fake_fold)")
     parser.add_argument("--no-git", action="store_true",
                         help="only in a copy of the code without Git (the zip of the "
                              "submission): the rows get the commit 'unknown'")
     args = parser.parse_args()
+    args.models = tuple(m for m in MODELS if m in args.models)  # fixed order, no repeats
 
     root = args.out or ("results/pilot" if args.fake else "results")
     commit = res.get_commit()
@@ -107,13 +122,13 @@ def main():
     tasks = sorted(((d, f) for d in dict.fromkeys(args.datasets)
                     for f in sorted(set(args.folds))),
                    key=lambda task: -EXPECTED_SHAPES[task[0]][0])
-    print(f"{len(tasks)} tasks, {args.jobs} processes, results in {root}, code {commit}",
-          flush=True)
+    print(f"{len(tasks)} tasks, models {' + '.join(args.models)}, {args.jobs} processes, "
+          f"results in {root}, code {commit}", flush=True)
     failed = []
     try:
         if args.jobs == 1:
             for dataset, fold in tasks:
-                run_task(root, dataset, fold, args.fake, args.device, commit)
+                run_task(root, dataset, fold, args.fake, args.device, commit, args.models)
         else:
             failed = run_parallel(tasks, args.jobs, args, root, commit)
     except KeyboardInterrupt:

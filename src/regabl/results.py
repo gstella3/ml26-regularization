@@ -5,7 +5,8 @@ One file per (dataset, config, fold), one line per run:
     <root>/curves/<dataset>/<config>/fold<k>.jsonl   learning curves
 
 Which datasets, configurations, seeds and parameters exist is defined in
-experiments.py; this module only handles files and metrics.
+experiments.py; this module only handles files and metrics. The XGBoost rows
+(configuration "XGB") have the same format and are built by xgb.py.
 
 Public interface:
     make_record(), append_record(), done_keys(), run_key()      training code
@@ -30,7 +31,7 @@ SCHEMA = 1
 CURVE_KEYS = ("train_loss", "train_bacc", "val_loss", "val_bacc")  # usual curves
 CURVE_DIGITS = 4  # significant digits: curves are only plotted, files stay small
 ID_COLUMNS = ("dataset", "config", "fold", "phase", "seed")
-INFO_COLUMNS = ("seconds", "commit", "device", "torch")
+INFO_COLUMNS = ("seconds", "commit", "device", "torch", "xgboost")  # one of the last two
 
 
 def _number(value):
@@ -39,12 +40,12 @@ def _number(value):
     return value if math.isfinite(value) else None
 
 
-def _plain(value):
+def plain(value):
     """Turn NumPy or torch scalars into Python values."""
     return value.item() if hasattr(value, "item") else value
 
 
-def _check_metrics(name, metrics, required):
+def check_metrics(name, metrics, required):
     if not required:
         if metrics is not None:
             raise ValueError(f"{name} metrics must be None in this phase")
@@ -93,7 +94,7 @@ def make_record(dataset, config, fold, phase, seed, params, train,
     if torch_version is None:
         import torch  # only for its version
         torch_version = torch.__version__
-    params = {name: _plain(value) for name, value in params.items()}
+    params = {name: plain(value) for name, value in params.items()}
     exp.check_run(dataset, config, fold, phase, seed, params)
     final = phase == "final"
     return {
@@ -104,9 +105,9 @@ def make_record(dataset, config, fold, phase, seed, params, train,
         "phase": phase,
         "seed": int(seed),
         "params": params,
-        "train": _check_metrics("train", train, True),
-        "val": _check_metrics("val", val, not final),
-        "test": _check_metrics("test", test, final),
+        "train": check_metrics("train", train, True),
+        "val": check_metrics("val", val, not final),
+        "test": check_metrics("test", test, final),
         "seconds": float(seconds),
         "commit": get_commit() if commit is None else str(commit),
         "device": str(device),
@@ -196,15 +197,16 @@ def load_selection_rows(root, dataset, config, fold):
 
 
 def load_all(root):
-    """All records under <root>/raw as a flat table (one row per run).
+    """All records under <root>/raw as a flat table (one row per run), MLP and XGB.
 
-    Parameter and metric columns are those found in the files.
+    Parameter and metric columns are those found in the files: a parameter of one
+    model is empty (NaN) in the rows of the other.
     """
     flat = []
     for path in sorted(Path(root).glob("raw/*/*/fold*.jsonl")):
         for row in read_records(path):
             item = {name: row[name] for name in ID_COLUMNS}
-            item.update({name: row.get(name) for name in INFO_COLUMNS})  # older rows: no torch
+            item.update({name: row.get(name) for name in INFO_COLUMNS})  # MLP or XGB row
             item.update(row["params"])
             for split in ("train", "val", "test"):
                 for metric, value in (row[split] or {}).items():

@@ -1,8 +1,8 @@
 # Formato dei risultati
 
 Codice: `src/regabl/results.py` (file e metriche), `src/regabl/experiments.py` (disegno degli
-esperimenti). Test: `tests/test_results.py`, `tests/test_experiments.py`. Ultimo aggiornamento:
-04/12/2026.
+esperimenti), `src/regabl/xgb.py` (righe di XGBoost). Test: `tests/test_results.py`,
+`tests/test_experiments.py`, `tests/test_xgb.py`. Ultimo aggiornamento: 05/12/2026.
 
 ## 1. Scopo
 
@@ -13,6 +13,7 @@ Si usa JSON Lines: pochi file, una riga per run, ripresa dopo un'interruzione.
 
     <root>/raw/<dataset>/<config>/fold<k>.jsonl      metriche
     <root>/curves/<dataset>/<config>/fold<k>.jsonl   curve di apprendimento
+    <root>/raw/<dataset>/XGB/fold<k>.jsonl           metriche di XGBoost (nessuna curva)
 
 `<root>` è `results` in locale o la cartella su Drive in Colab. Il file `<root>/DATA_KIND` dice
 se i risultati sono veri (con il commit) o del pilota ([search.md](search.md)).
@@ -38,7 +39,8 @@ se i risultati sono veri (con il commit) o del pilota ([search.md](search.md)).
 | `append_record` | la aggiunge al file |
 | `done_keys`, `run_key` | saltare i run già fatti |
 | `load_selection_rows` | righe `search` e `rerun` di una configurazione (mai il test) |
-| `load_all` | tutti i risultati in un DataFrame, con le colonne trovate nei file |
+| `load_all` | tutti i risultati in un DataFrame, MLP e XGBoost, con le colonne trovate nei file (i parametri di un modello sono vuoti nelle righe dell'altro) |
+| `check_metrics`, `plain` | controllo delle metriche e valori Python semplici, usati anche da `xgb.make_record` |
 | `append_curve`, `read_curves` | curve per epoca |
 
 ## 4. Campi
@@ -48,16 +50,20 @@ se i risultati sono veri (con il commit) o del pilota ([search.md](search.md)).
 | `schema` | versione del formato (1) |
 | `dataset`, `config`, `fold` | posizione del run |
 | `phase`, `seed` | vedi sotto |
-| `params` | oggi `lr`, `momentum`, `weight_decay`, `units`, `dropout`, `mixup_alpha` (`null` se non usato) |
+| `params` | MLP: `lr`, `momentum`, `weight_decay`, `units`, `dropout`, `mixup_alpha` (`null` se non usato); XGBoost: `learning_rate`, `max_depth`, `n_estimators` |
 | `train`, `val`, `test` | almeno `bacc` e `loss` (ammesse altre metriche), oppure `null` |
 | `seconds` | durata dell'addestramento, contata una volta: 0 nelle altre righe dello stesso addestramento (configurazioni con lo stesso training); la somma dà il tempo di calcolo |
 | `commit`, `device`, `torch` | versione del codice (`-dirty` con modifiche non salvate o file non tracciati, `unknown` senza Git), dispositivo, versione di PyTorch (assente nelle righe del 04/12) |
+| `xgboost` | solo nelle righe di XGBoost (`config` = `XGB`, `device` = `cpu`), al posto di `torch`: versione di XGBoost |
 
 | `phase` | Seed | Addestrato su | `train` | `val` | `test` |
 | --- | --- | --- | --- | --- | --- |
 | `search` | 100 | training | sì | sì | `null` |
 | `rerun` (3 migliori) | 101-103 | training | sì | sì | `null` |
 | `final` | 0-4 | training + validazione | sì | `null` | sì |
+
+XGBoost ha solo `search` (seed 100, le 18 combinazioni) e `final` (seed 0, una riga per
+turno): senza campionamento il seed non cambia il risultato ([search.md](search.md), sezione 8).
 
 Curve: `train_loss`, `train_bacc`, `val_loss`, `val_bacc`, un valore per epoca, con 4 cifre
 significative (`CURVE_DIGITS`): servono solo per i grafici, e le loss piccole non diventano 0.
@@ -129,8 +135,7 @@ griglia, errore chiaro per un parametro senza valori in `GRID`, riuso delle rice
 `same_training`.
 
 Versione attuale (05/12/2026, Apple M2, macOS, Python 3.14.4, versioni in
-`requirements.txt`): `pytest` 124 superati e 4 saltati (tutta la suite, fasi 1-3, dopo le
-correzioni della code review); `RUN_OPENML_TESTS=1 pytest tests/test_data.py` 19 superati
+`requirements.txt`): `pytest` 160 superati e 4 saltati (tutta la suite, fasi 1-4, dopo la code review della fase 4); `RUN_OPENML_TESTS=1 pytest tests/test_data.py` 19 superati
 (04/12). Prova a mano: con un valore di learning rate in più, i test
 dei conteggi falliscono come atteso.
 

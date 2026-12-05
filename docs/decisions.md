@@ -53,6 +53,13 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 05/12 | `seconds` di una riga: durata dell'addestramento sulla prima riga che lo usa, 0 sulle altre righe dello stesso addestramento (configurazioni con lo stesso training) | la somma dei `seconds` dà il tempo di calcolo; prima un addestramento condiviso era contato più volte |
 | 05/12 | Ogni riga porta la versione di PyTorch (`torch`) | Mac e Colab possono avere versioni o build diverse: va saputo quale ha prodotto ogni run |
 | 05/12 | Dopo una modifica del disegno (parametri o valori della griglia), la ripresa si ferma se trova righe fuori dalla griglia attuale: i nuovi run vanno in un'altra cartella | le righe già salvate appartengono a un altro esperimento |
+| 05/12 | XGBoost rieseguito con il nostro protocollo: confermato dagli studenti dopo averne discusso il ruolo (non entra in H1 e H2; confronto esplorativo con B1 e con il cocktail sugli stessi test). Conferma la voce del 04/12 | i valori della Tabella 2 vengono da un altro test e non si possono confrontare con i nostri; il costo è basso |
+| 05/12 | XGBoost: un run per combinazione nella ricerca (seed 100) e un run finale per turno (seed 0); nessuna riesecuzione con altri seed | senza campionamento di righe o colonne XGBoost è deterministico: seed e numero di thread non cambiano le predizioni (verificato su `digits`: [search.md](search.md), sezione 8) |
+| 05/12 | XGBoost: spareggi come per l'MLP (balanced accuracy a 10 decimali, poi log-loss pesata di validazione, poi ordine della griglia `learning_rate`, `max_depth`, `n_estimators`); parametri fissi `tree_method="hist"`, un thread, nessun early stopping; i parametri di campionamento e regolarizzazione degli alberi scritti in `FIXED` con i valori di default di XGBoost 3.4.1 (niente campionamento), gli altri al default; pesi degli esempi = pesi di classe N / (K · n_c) del training | stessa regola di scelta e stessa loss pesata dell'MLP; i pesi sommano a N, quindi `reg_lambda` e `min_child_weight` restano sulla loro scala |
+| 05/12 | XGBoost: balanced accuracy e log-loss calcolate con la funzione dell'MLP (`train.metrics`), con le log-probabilità ricavate dai margini (log-softmax in float64) | stessa definizione per i due modelli; `log(predict_proba)` dà una loss infinita se una probabilità è arrotondata a 0 |
+| 05/12 | Righe di XGBoost nello stesso formato dell'MLP, configurazione `XGB`, in `raw/<dataset>/XGB/`, con la versione di XGBoost; stessa cartella e stesso commit dei run dell'MLP. In ogni compito (dataset, turno) XGBoost gira prima dell'MLP; `--models` ne sceglie uno. Precisa "risultati in un file separato" della proposta | `load_all` restituisce entrambi: l'analisi appaia MLP e XGBoost per turno |
+| 05/12 | Sul Mac: il pacchetto carica XGBoost prima di PyTorch, `xgb.py` si rifiuta di partire se PyTorch è stato caricato prima, e XGBoost si addestra solo con PyTorch su un thread (anche nei test, `tests/conftest.py`) | XGBoost e PyTorch usano due librerie OpenMP diverse: con PyTorch caricato prima XGBoost va in segmentation fault, con PyTorch su più thread la prima operazione parallela dopo XGBoost si blocca (torch 2.15.0, xgboost 3.4.1). Con il nuovo ordine i risultati dell'MLP non cambiano ([search.md](search.md), sezione 8). Su Linux (Colab) non provato |
+| 05/12 | Senza XGBoost (sul Mac: senza `libomp`) il pacchetto si importa lo stesso e solo `xgb.py` fallisce; l'ordine PyTorch/XGBoost si controlla sulle posizioni in `sys.modules`; i parametri di campionamento e regolarizzazione di XGBoost sono scritti in `FIXED` con i valori di default, controllati da un test. Precisa le due voci qui sopra | code review della fase 4: prima ogni `import regabl` richiedeva XGBoost, il controllo non vedeva `import torch, xgboost` prima di `regabl`, e i default nel file YAML erano scritti a mano |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -135,5 +142,21 @@ Claude (Anthropic) è stato usato per:
   3.13 e 3.14 e sullo script vero, un run su `mps`, pilota su `fake_fold` con due turni in
   parallelo, prova delle divergenze su `digits` (3072 run, nessuno divergente). Non corretto: la regola di scelta diversa nel ramo `feature/analysis` (va unificata
   al merge, [search.md](search.md), sezione 7).
+- fase 4 del codice (05/12): spiegazione in chat del ruolo di XGBoost nel paper e nel progetto e
+  dei motivi per rieseguirlo; prova del determinismo di XGBoost su `digits` e misura dei tempi
+  su `fake_fold` (script fuori dal repository). Gli studenti hanno scelto di tenere XGBoost
+  rieseguito e approvato il piano prima del codice: `xgb.py`, `--models` in
+  `run_experiments.py`, sezione `xgboost` di `hyperparameters.py` (file YAML rigenerato),
+  nomi pubblici per le funzioni condivise in `search.py` e `results.py`, `tests/test_xgb.py`.
+  Durante il lavoro Claude ha trovato il crash e il blocco di XGBoost con PyTorch sul Mac e
+  li ha corretti (`regabl/__init__.py`, controllo dei thread, `tests/conftest.py`), con il
+  confronto dei risultati dell'MLP prima e dopo; prova dei test con 17 errori introdotti
+  apposta in `xgb.py` (16 presi; quello mancato non cambia il comportamento); controllo su
+  `digits`; pilota su `fake_fold`; documenti (README, `search.md`, `results.md`,
+  `proposal.md`, `docs/README.md`).
+- code review della fase 4 (05/12): 4 problemi; correzioni richieste dagli studenti ("correggi
+  tutto"): XGBoost facoltativo nell'import del pacchetto, ordine degli import letto da
+  `sys.modules`, default di XGBoost scritti in `FIXED` con un test (modelli identici bit per bit
+  a prima), numeri tolti dai documenti dove erano ripetuti.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

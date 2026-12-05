@@ -1,8 +1,9 @@
 # Protocollo di un turno ed esecuzione
 
-Codice: `src/regabl/search.py`, `scripts/run_experiments.py`, `src/regabl/hyperparameters.py`,
-`scripts/write_hyperparameters.py`. Test: `tests/test_search.py`,
-`tests/test_hyperparameters.py`. Ultimo aggiornamento: 05/12/2026.
+Codice: `src/regabl/search.py`, `src/regabl/xgb.py`, `scripts/run_experiments.py`,
+`src/regabl/hyperparameters.py`, `scripts/write_hyperparameters.py`. Test:
+`tests/test_search.py`, `tests/test_xgb.py`, `tests/test_hyperparameters.py`. Ultimo
+aggiornamento: 05/12/2026.
 
 Il protocollo (ricerca, riesecuzione, stima finale) è fissato in [proposal.md](proposal.md),
 sezione "Protocollo", e in [decisions.md](decisions.md); un addestramento è descritto in
@@ -20,6 +21,8 @@ Comandi e opzioni: [README](../README.md), sezioni 2 (in locale) e 3 (Colab).
 - Un compito per dataset e turno (20 in tutto), eseguito da un processo con un thread. I
   compiti più lunghi (phoneme) partono per primi. Un dataset o un turno ripetuto nelle
   opzioni conta una volta.
+- Ogni compito esegue prima XGBoost (sezione 8), poi l'MLP; con `--models xgb` o
+  `--models mlp` ne esegue uno solo.
 - Esperimenti veri solo da codice salvato con commit: con modifiche non salvate o file non
   tracciati (commit `-dirty`) lo script si ferma. Senza Git (lo zip della consegna) parte solo
   con `--no-git`, e le righe portano il commit `unknown`.
@@ -202,3 +205,126 @@ ammesso solo per il pilota).
   sull'ordine delle stringhe. Al merge l'analisi deve usare `search.select_winner` sulle righe
   di `results.load_selection_rows` (una sola regola) e accettare i turni senza vincente e i run
   finali divergenti previsti da [decisions.md](decisions.md).
+
+## 8. XGBoost (`xgb.py`)
+
+Riferimento per il confronto con il nostro MLP sugli stessi test ([proposal.md](proposal.md),
+"XGBoost con il nostro protocollo"; scelte in [decisions.md](decisions.md), 04/12 e 05/12).
+
+### Procedura (`xgb.run_fold`)
+
+1. **Ricerca** (seed 100): le 18 combinazioni di `learning_rate` {0,03; 0,1; 0,3} ×
+   `max_depth` {3; 6; 10} × `n_estimators` {100; 300}, sul training, valutate sulla
+   validazione.
+2. **Scelta**: balanced accuracy di validazione (a 10 decimali), poi log-loss pesata minore,
+   poi ordine della griglia. Nessuna riesecuzione: senza campionamento il risultato non
+   dipende dal seed.
+3. **Stima finale** (seed 0): la vincente su training + validazione, valutata sul test, che si
+   carica solo dopo la scelta.
+
+Righe in `raw/<dataset>/XGB/fold<k>.jsonl` ([results.md](results.md)), senza curve. Ripresa e
+controllo della griglia come per l'MLP. Parametri fissi e griglia anche in
+`hyperparameters-setting.yaml`.
+
+| Funzione | Cosa fa |
+| --- | --- |
+| `run_fold(root, dataset, fold, load, train, commit, log)` | protocollo di un turno; restituisce un `FoldSummary` |
+| `train_run(data, params, seed)` | un addestramento, valutato su training e su `X_eval` |
+| `select_winner(rows)` | la vincente della ricerca |
+| `sample_weights(data)`, `log_probabilities(model, X, n_classes)`, `evaluate(...)` | pesi degli esempi, log-probabilità dai margini, metriche dell'MLP |
+| `check_run`, `make_record`, `check_saved_rows` | controllo e scrittura delle righe |
+
+### Scelte e motivazioni
+
+| Scelta | Motivazione |
+| --- | --- |
+| Un run per combinazione e uno finale per turno | XGBoost senza campionamento è deterministico (verifica qui sotto) |
+| Pesi degli esempi = pesi di classe N / (K · n_c) del training | come la cross-entropy pesata dell'MLP; sommano a N, quindi `reg_lambda` e `min_child_weight` restano sulla loro scala |
+| Metriche con `train.metrics`, log-probabilità dai margini (log-softmax in float64) | stessa balanced accuracy e stessa loss dell'MLP; `log(predict_proba)` darebbe una loss infinita per una probabilità arrotondata a 0 |
+| `tree_method="hist"`, un thread; campionamento e regolarizzazione degli alberi scritti in `FIXED` con i valori di default di XGBoost 3.4.1; gli altri parametri al default | un thread per processo come l'MLP; nessun campionamento di righe o colonne, nessun early stopping (come l'XGBoost principale del paper); una nuova versione di XGBoost non può cambiare i valori scritti, e un test li confronta con i default |
+| XGBoost prima dell'MLP nello stesso compito | stesso processo e stessa cartella; l'ordine non cambia i risultati (file diversi) |
+| XGBoost caricato prima di PyTorch; XGBoost solo con PyTorch su un thread | sul Mac le due librerie usano OpenMP diversi: con PyTorch caricato prima XGBoost va in segmentation fault; con PyTorch su più thread la prima operazione parallela dopo XGBoost si blocca. `regabl/__init__.py` carica XGBoost per primo (se manca, il resto del pacchetto funziona); `xgb.py` rifiuta di partire se in `sys.modules`, che conserva l'ordine degli import, PyTorch viene prima di XGBoost; `train_run` controlla i thread |
+
+### Verifiche e risultati
+
+`tests/test_xgb.py`:
+
+- griglia e controllo delle righe (valori, ordine, fasi, seed);
+- con seed e thread diversi le predizioni sono identiche bit per bit (binario e
+  multiclasse); con `subsample` 0,5 il seed le cambia (controllo del test); nessun
+  campionamento nella configurazione di XGBoost;
+- pesi = pesi di classe, somma N; log-probabilità uguali a `predict_proba` e finite anche con
+  margini estremi; loss e balanced accuracy uguali alle definizioni dell'MLP; senza pesi le
+  metriche cambiano;
+- spareggi (loss, ordine della griglia, rumore nell'ultima cifra);
+- turno intero con un addestramento finto: 18 run di ricerca, test caricato una volta dopo la
+  scelta, una riga finale con la vincente; ripresa senza nuovi addestramenti e senza righe
+  perse dopo un'interruzione; riga fuori griglia; nessuna vincente se nessun run è valido;
+- righe lette da `load_all` insieme a quelle dell'MLP, senza effetto sulla selezione dell'MLP;
+- turno intero con XGBoost vero (griglia ridotta); `--models xgb` dello script;
+- parametri di `FIXED` usati davvero e uguali ai default della libreria;
+- ordine degli import letto da `sys.modules`; sul Mac `xgb.py` rifiutato dopo PyTorch (anche
+  con `import torch, xgboost` prima di `regabl`), accettato nell'ordine inverso; senza XGBoost
+  `data`, `results` e `search` si importano e `xgb.py` no; addestramento rifiutato con PyTorch
+  su più thread.
+
+Prova dei test con 17 errori introdotti apposta in `xgb.py`, uno alla volta (script fuori dal
+repository): 16 presi. Quello mancato (scegliere tra tutte le righe invece che tra quelle di
+ricerca) non cambia il comportamento, perché le righe finali non hanno validazione.
+
+Prove fuori dal repository (05/12/2026, Apple M2, xgboost 3.4.1, torch 2.15.0):
+
+- **Determinismo su `digits`** (learning rate 0,1, profondità 6, 300 alberi, pesi di classe):
+  seed 0 e 123, 1 e 8 thread, probabilità di test identiche bit per bit; con `subsample` 0,8 i
+  due seed danno probabilità diverse fino a 0,24.
+- **XGBoost impara su `digits`**: balanced accuracy di validazione tra 0,914 e 0,961 sulle 18
+  combinazioni, di training almeno 0,985.
+- **MLP invariato**: un run di B1 e uno di CT su `fake_fold` danno metriche e curve identiche
+  bit per bit con il codice del commit 2baaef1 (senza XGBoost) e con quello attuale (XGBoost
+  caricato per primo).
+- **Crash e blocco sul Mac**, riprodotti: `import torch, xgboost` e un addestramento danno
+  segmentation fault; con PyTorch su più thread, `torch.log_softmax` dopo un addestramento di
+  XGBoost resta bloccato. Nell'ordine inverso e con un thread nessun problema.
+
+### Pilota (05/12/2026, Apple M2, 4 processi)
+
+`python scripts/run_experiments.py --fake --models xgb --folds 0 --jobs 4`, codice non ancora
+salvato (`-dirty`).
+
+| Dataset | Forma del training | Ricerca (18 run) | Run finale | Test |
+| --- | --- | --- | --- | --- |
+| credit-g | 600 × 20, 2 classi | 3 s | < 1 s | 0,465 |
+| phoneme | 3242 × 5, 2 classi | 2 s | < 1 s | 0,510 |
+| mfeat-factors | 1200 × 216, 10 classi | 5,1 min | 10 s | 0,098 |
+| cnae-9 | 648 × 856, 9 classi | 10,8 min | 37 s | 0,130 |
+
+- 11,5 minuti in tutto (il turno più lungo, cnae-9); 19 righe per turno, una vincente in
+  ognuno; 30 kB di righe per i 4 turni.
+- Balanced accuracy di test al livello del caso (1/2, 1/10, 1/9): con etichette casuali è
+  quella giusta.
+- Stessi tempi con un processo solo (misura precedente: 2,7 s, 1,8 s, 299 s, 642 s per la
+  ricerca).
+- Per i 5 turni, con un processo: circa 0,4 ore su mfeat-factors e 1 ora su cnae-9, contro
+  1,7 e 1,2 ore dell'MLP ([model.md](model.md), "Tempi"); in tutto circa +1,4 ore di calcolo
+  sulle 7,9 dell'MLP (stima dai tempi qui sopra).
+
+**Con l'MLP negli stessi processi** (05/12/2026, Apple M2, 2 processi):
+`python scripts/run_experiments.py --fake --datasets credit-g --folds 0 1 --jobs 2`, entrambi
+i modelli.
+
+- 9,8 minuti; in ogni turno prima XGBoost (19 righe, 3 s), poi l'MLP (1432 righe; 996 e 978
+  addestramenti, come nel pilota del 05/12 della sezione 6), senza blocchi.
+- Le 2864 righe dell'MLP hanno metriche identiche a quelle di quel pilota (codice del commit
+  f29403d con le correzioni della code review, senza XGBoost).
+- Lo stesso comando rilanciato non addestra nulla (3,9 secondi).
+
+### Limiti
+
+- Tempi misurati con etichette casuali: gli alberi crescono fino alla profondità massima, e
+  le feature continue usano tutti i 256 bin. Con i dati veri (cnae-9 ha feature sparse) il
+  tempo è probabilmente minore; non verificato prima del congelamento.
+- Crash e blocco con OpenMP visti solo sul Mac; su Linux (Colab) non provato: va controllato
+  con il pilota su Colab prima dei run veri.
+- Griglia molto più piccola dello spazio cercato dal paper e codifica one-hot invece di
+  quella ordinale: il confronto vale per questa configurazione di XGBoost
+  ([proposal.md](proposal.md), "XGBoost con il nostro protocollo" e "Limiti").

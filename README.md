@@ -20,6 +20,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     │   ├── model.py                  la rete (MLP a 6 livelli)
     │   ├── train.py                  un addestramento, regolarizzatori e predittori
     │   ├── search.py                 protocollo di un turno: ricerca, scelta, stima finale
+    │   ├── xgb.py                    XGBoost con lo stesso protocollo (riferimento)
     │   ├── hyperparameters.py        contenuto di hyperparameters-setting.yaml
     │   └── demo.py                   demo iniziale (non più usata)
     ├── scripts/
@@ -72,6 +73,10 @@ pacchetti.
 Su Linux senza GPU NVIDIA: prima di `pip install -r requirements.txt` installare PyTorch
 solo CPU, della stessa versione, con il comando indicato su https://pytorch.org/get-started/locally/
 
+Su macOS XGBoost richiede OpenMP di Homebrew: `brew install libomp` (senza, il resto del
+pacchetto funziona, XGBoost no). Ordine di caricamento e thread: [docs/search.md](docs/search.md),
+sezione 8.
+
 Ogni volta:
 
     source .venv/bin/activate
@@ -87,9 +92,10 @@ Esperimenti (solo da codice salvato con commit; dettagli in [docs/search.md](doc
 | --- | --- | --- |
 | `--datasets phoneme cnae-9` | quali dataset | tutti e 4 |
 | `--folds 0 1` | quali turni | tutti (0-4) |
+| `--models xgb` / `mlp` | quali modelli; in ogni turno XGBoost gira prima dell'MLP | entrambi |
 | `--jobs 8` | processi in parallelo, uno per dataset e turno | 1 |
 | `--out CARTELLA` | cartella dei risultati | `results` (`results/pilot` con `--fake`) |
-| `--device cpu` / `cuda` / `mps` | dispositivo; la GPU non serve ([decisions.md](docs/decisions.md), 05/12) | `cpu` |
+| `--device cpu` / `cuda` / `mps` | dispositivo dell'MLP (XGBoost sempre su CPU); la GPU non serve ([decisions.md](docs/decisions.md), 05/12) | `cpu` |
 | `--fake` | pilota su `fake_fold`, anche con modifiche non salvate | no |
 | `--no-git` | solo in una copia senza Git (lo zip della consegna) | no |
 
