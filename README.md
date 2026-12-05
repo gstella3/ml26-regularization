@@ -4,24 +4,28 @@ Ablation dei regolarizzatori per MLP su dati tabulari (progetto ML 2026), a part
 Kadra et al., *Well-tuned Simple Nets Excel on Tabular Datasets*, NeurIPS 2021.
 
 Stato dei lavori e documentazione tecnica: [docs/README.md](docs/README.md).
-Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
+Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
+[docs/search.md](docs/search.md).
 
 ## 1. Struttura
 
     ml26-regularization/
     ├── pyproject.toml                nome del pacchetto e dipendenze
     ├── requirements.txt              versioni esatte dell'ambiente
-    ├── hyperparameters-setting.yaml  griglie e range esplorati (da compilare)
+    ├── hyperparameters-setting.yaml  iperparametri e range esplorati (generato dal codice)
     ├── src/regabl/                   codice importabile (la logica sta qui)
     │   ├── data.py                   OpenML, split, preprocessing
     │   ├── experiments.py            disegno degli esperimenti (si cambia qui)
     │   ├── results.py                scrittura e lettura dei risultati
     │   ├── model.py                  la rete (MLP a 6 livelli)
     │   ├── train.py                  un addestramento, regolarizzatori e predittori
-    │   └── demo.py                   demo
+    │   ├── search.py                 protocollo di un turno: ricerca, scelta, stima finale
+    │   ├── hyperparameters.py        contenuto di hyperparameters-setting.yaml
+    │   └── demo.py                   demo iniziale (non più usata)
     ├── scripts/
     │   ├── make_splits.py            crea splits/ (una volta sola)
     │   ├── check_model.py            controlli una tantum su digits e dati casuali
+    │   ├── write_hyperparameters.py  riscrive hyperparameters-setting.yaml
     │   └── run_experiments.py        unico punto di ingresso per i run
     ├── splits/                       assegnazione degli esempi alle 5 parti (in Git)
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
@@ -30,7 +34,7 @@ Oggi `run_experiments.py` esegue solo una demo (MLP sul dataset `digits`).
     ├── tests/                        test con pytest
     └── results/                      risultati (results/raw/ non va in Git)
 
-Moduli previsti in `src/regabl/` (non ancora creati): `search.py`, `analysis.py`.
+Modulo previsto in `src/regabl/` (non ancora creato): `analysis.py`.
 Rete, training e regolarizzatori: [docs/model.md](docs/model.md) e
 [docs/regularizers.md](docs/regularizers.md).
 
@@ -71,21 +75,28 @@ solo CPU, della stessa versione, con il comando indicato su https://pytorch.org/
 Ogni volta:
 
     source .venv/bin/activate
-    python scripts/run_experiments.py
     pytest
     RUN_OPENML_TESTS=1 pytest tests/test_data.py    # dati veri, scarica da OpenML
 
-Opzioni dello script (demo):
+Esperimenti (solo da codice salvato con commit; dettagli in [docs/search.md](docs/search.md)):
+
+    python scripts/run_experiments.py --fake --datasets credit-g --folds 0   # pilota, dati casuali
+    python scripts/run_experiments.py --jobs 8                               # tutto il disegno
 
 | Opzione | Significato | Default |
 | --- | --- | --- |
-| `--folds 0 1` | quali turni eseguire | tutti (0-4) |
-| `--epochs 20` | epoche | 20 |
-| `--out CARTELLA` | dove salvare i JSON | `results/raw` |
-| `--device cpu` / `cuda` | dispositivo | `cuda` se disponibile |
+| `--datasets phoneme cnae-9` | quali dataset | tutti e 4 |
+| `--folds 0 1` | quali turni | tutti (0-4) |
+| `--jobs 8` | processi in parallelo, uno per dataset e turno | 1 |
+| `--out CARTELLA` | cartella dei risultati | `results` (`results/pilot` con `--fake`) |
+| `--device cpu` / `cuda` / `mps` | dispositivo; la GPU non serve ([decisions.md](docs/decisions.md), 05/12) | `cpu` |
+| `--fake` | pilota su `fake_fold`, anche con modifiche non salvate | no |
+| `--no-git` | solo in una copia senza Git (lo zip della consegna) | no |
 
-I turni già salvati vengono saltati, **anche se si cambiano opzioni o codice**.
-Per rifarli usare un'altra cartella `--out` o cancellare i file.
+I run già salvati vengono saltati: dopo un'interruzione (anche Ctrl-C, che ferma tutti i
+processi) basta rilanciare lo stesso comando. Una cartella di risultati veri accetta **un solo
+commit**: se il codice è cambiato lo script si ferma, e per i nuovi run serve un'altra cartella
+`--out`. Anche un file non aggiunto a Git conta come modifica non salvata.
 
 In VS Code: `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv`.
 
@@ -111,7 +122,7 @@ Il token non va mai scritto in codice, notebook, file del repository o chat.
 1. https://colab.research.google.com → carica `colab_runner.ipynb`, oppure aprilo
    dalla scheda GitHub autorizzando l'accesso ai repository privati.
 2. Icona a chiave (*Secrets*) → segreto `GH_TOKEN` → abilitare *Notebook access*.
-3. *Runtime* → *Change runtime type* → GPU, se serve.
+3. *Runtime* → *Change runtime type* → CPU (la GPU non serve).
 4. Eseguire le celle in ordine.
 
 ### 3.3 Estensione Colab per VS Code
@@ -131,9 +142,9 @@ nell'estensione è recente: verificare con un file di prova.
 - Drive non disponibile: `/content/results`, che **si perde alla chiusura della
   sessione**. Scaricare i file prima.
 
-Nella demo la cella finale esegue tutti i turni. Per scegliere:
-
-    !python scripts/run_experiments.py --folds 0 1 --out {OUT}
+Nel notebook si scelgono il commit (`COMMIT`), i dataset, i turni e il numero di processi. Se
+si lavora con due account, ognuno esegue dataset diversi (regole nella sezione 4): lo stesso
+dataset e turno non deve girare in due posti nello stesso momento sulla stessa cartella.
 
 ## 4. Lavorare in due
 
@@ -149,6 +160,7 @@ Poi pull request, controllata dall'altro.
 Per i run sperimentali (quando ci saranno):
 
 - ognuno esegue dataset diversi, con il proprio account;
-- stesso commit per i run finali;
+- stesso commit per tutti i run (nel notebook `COMMIT`; lo script rifiuta un altro commit
+  nella stessa cartella);
 - un dataset resta sulla stessa persona e sullo stesso tipo di macchina;
 - notebook senza output prima di ogni commit.

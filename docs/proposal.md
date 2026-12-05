@@ -154,7 +154,7 @@ Totale: **28.640 addestramenti** da 105 epoche (4 dataset × 5 turni), al massim
 
 - **Split.** Ogni dataset si divide in 5 parti stratificate, assegnate una volta sola e salvate in file versionati. A turno, una parte fa da test, una da validazione e le altre 3 da training (60/20/20). Ogni esempio finisce nel test una sola volta.
 - **Metrica di selezione.** Balanced accuracy sulla validazione; a parità, la cross-entropy pesata di validazione. Per SE e SWA si valuta il predittore finale (ensemble o pesi mediati).
-- **Run divergenti** (loss non finita): restano registrati, non vengono mai scelti e si riporta quanti sono.
+- **Run divergenti** (loss non finita): restano registrati, non vengono mai scelti e si riporta quanti sono. Una combinazione con un seed divergente nella riesecuzione non si sceglie; un run finale divergente si conta e la media del turno si fa sui seed rimasti (regole complete in [decisions.md](decisions.md)).
 - **Grid search (model selection).** In ogni turno:
   - si addestra ogni combinazione sul training (seed 100) e la si valuta sulla validazione;
   - le 3 migliori si riaddestrano con i seed 101-103;
@@ -304,11 +304,11 @@ In media un run fa circa 1.270 passi di ottimizzazione (da 525 su credit-g a 2.7
 
 **Misura con il codice vero (04/12, fase 2):** stesso portatile, un processo, con curve e predittori SE/SWA compresi; il tempo risulta più basso della stima con il ciclo semplificato. Numeri in [model.md](model.md), sezione "Tempi".
 
-**Colab T4 / A100 (non misurato).** Con reti così piccole la GPU non accelera: il tempo va nel lanciare le operazioni, non nei calcoli (sulla GPU dell'M2: 1,3-3,4 ms per passo, uguale con 64 e 256 unità). Stima con 6 livelli: 10-20 h con un processo, circa la metà con due processi sullo stesso runtime. L'A100 non aiuta e consuma più unità di calcolo: si usa la T4. Per misurare su Colab: ore totali con un processo ≈ 8,4 × ms medi per passo.
+**GPU (non usata).** Con reti così piccole la GPU non accelera: il tempo va nel lanciare le operazioni, non nei calcoli (sulla GPU dell'M2: 1,3-3,4 ms per passo, uguale con 64 e 256 unità). Gli esperimenti girano su CPU, anche su Colab ([decisions.md](decisions.md), 05/12). Per misurare su Colab: ore totali con un processo ≈ 8,4 × ms medi per passo.
 
-**Esecuzione (04/12): disegno completo, in parallelo.** Un processo per dataset (o per dataset e turno), con un thread ciascuno. Sul Mac con 8 processi ≈ 3,3 h; su Colab T4 con 2 processi per runtime e 2 account ≈ 2,5-5 h (stima). Il ciclo misurato è semplificato: il codice reale può essere 1,5-2 volte più lento, quindi si tiene margine.
+**Esecuzione: disegno completo, in parallelo.** Un processo per dataset e turno, con un thread ciascuno. Tempo con il codice vero: [model.md](model.md), sezione "Tempi" (misurato con un processo, stimato con più processi) e [search.md](search.md), sezione "Pilota". Su Colab (runtime CPU, 2 processi per runtime) il tempo non è misurato.
 
-**Su Colab:** dati già sulla GPU, senza DataLoader; blocchi di 2-3 ore; ogni risultato salvato su Drive appena finito.
+**Su Colab:** runtime CPU; blocchi di 2-3 ore; ogni risultato salvato su Drive appena finito; una ripresa usa lo stesso commit.
 
 **Piano di tagli**, solo se servisse, da decidere prima di vedere risultati, in quest'ordine (il riuso dei run SE/SWA è già incluso nei conteggi):
 

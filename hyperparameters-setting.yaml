@@ -1,0 +1,216 @@
+# Hyperparameters of the experiments, with the ranges explored.
+# Generated from the code by scripts/write_hyperparameters.py: do not edit by hand.
+# Design and motivations: docs/proposal.md; choices: docs/decisions.md.
+network:
+  type: MLP
+  hidden_layers: 6
+  units_per_hidden_layer: 'grid: units'
+  hidden_layer: Linear -> [BatchNorm] -> ReLU -> [Dropout]
+  dropout_after_hidden_layers:
+  - 2
+  - 4
+  output: Linear, softmax in the loss
+  initialisation: He (Kaiming normal) and zero bias on the hidden layers; PyTorch default on the output
+    layer
+training:
+  optimizer: SGD with momentum (no Nesterov)
+  learning_rate: 'grid: lr'
+  momentum: 'grid: momentum'
+  l2: 'grid: weight_decay; coupled weight decay of SGD on the Linear weights only'
+  epochs: 105
+  early_stopping: false
+  batch_size: 128
+  last_smaller_batch: kept
+  learning_rate_schedule:
+    name: cosine annealing with warm restarts
+    T_0: 15
+    T_mult: 2
+    eta_min: 0.0
+    step: end of every epoch
+  loss: cross-entropy with class weights N / (K * n_c), divided by the sum of the weights of the batch
+regularizers:
+  L2: weight_decay > 0
+  DO: Dropout with rate dropout
+  BN: BatchNorm1d in every hidden layer
+  MU: Mix-Up on every batch, gamma ~ Beta(mixup_alpha, mixup_alpha)
+  SE: 'snapshot ensemble: mean of the softmax probabilities of the networks at epochs [15, 45, 105]'
+  SWA: average of the weights at epochs [15, 45, 105]; with BN, BatchNorm statistics recomputed on the
+    training set (train mode, Dropout on, no Mix-Up)
+  SE+SWA: mean of the softmax probabilities of the snapshots at epochs [15, 45] and of the SWA model
+grid:
+  lr:
+  - 0.01
+  - 0.03
+  - 0.1
+  momentum:
+  - 0.5
+  - 0.9
+  weight_decay:
+  - 0.0
+  - 0.0001
+  - 0.001
+  - 0.01
+  units:
+  - 64
+  - 256
+  dropout:
+  - 0.2
+  - 0.5
+  mixup_alpha:
+  - 0.2
+  - 1.0
+configurations:
+  B0:
+    regularizers: []
+    weight_decay: zero
+    combinations: 12
+    search_runs_from: B1
+  B0+L2:
+    regularizers: []
+    weight_decay: positive
+    combinations: 36
+    search_runs_from: B1
+  B1:
+    regularizers: []
+    weight_decay: any
+    combinations: 48
+  B1+DO:
+    regularizers:
+    - DO
+    weight_decay: any
+    combinations: 96
+  B1+BN:
+    regularizers:
+    - BN
+    weight_decay: any
+    combinations: 48
+  B1+SE:
+    regularizers:
+    - SE
+    weight_decay: any
+    combinations: 48
+  B1+SWA:
+    regularizers:
+    - SWA
+    weight_decay: any
+    combinations: 48
+  B1+MU:
+    regularizers:
+    - MU
+    weight_decay: any
+    combinations: 96
+  B0+DO:
+    regularizers:
+    - DO
+    weight_decay: zero
+    combinations: 24
+    search_runs_from: B1+DO
+  B0+BN:
+    regularizers:
+    - BN
+    weight_decay: zero
+    combinations: 12
+    search_runs_from: B1+BN
+  B0+SE:
+    regularizers:
+    - SE
+    weight_decay: zero
+    combinations: 12
+    search_runs_from: B1+SE
+  B0+SWA:
+    regularizers:
+    - SWA
+    weight_decay: zero
+    combinations: 12
+    search_runs_from: B1+SWA
+  B0+MU:
+    regularizers:
+    - MU
+    weight_decay: zero
+    combinations: 24
+    search_runs_from: B1+MU
+  CT:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 144
+  CT-DO:
+    regularizers:
+    - BN
+    - MU
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 72
+  CT-BN:
+    regularizers:
+    - DO
+    - MU
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 144
+  CT-SE:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SWA
+    weight_decay: positive
+    combinations: 144
+  CT-SWA:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SE
+    weight_decay: positive
+    combinations: 144
+  CT-MU:
+    regularizers:
+    - BN
+    - DO
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 72
+  CT-L2:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SE
+    - SWA
+    weight_decay: zero
+    combinations: 48
+model_selection:
+  split: 5 stratified parts (seed 0); in fold i the test is part i, the validation part (i + 1) mod 5,
+    the training the other 3
+  metric: validation balanced accuracy
+  search_seeds:
+  - 100
+  rerun_top: 3
+  rerun_seeds:
+  - 101
+  - 102
+  - 103
+  winner: best mean over the search and rerun seeds
+  ties:
+  - balanced accuracy compared to 10 decimal places
+  - lower mean validation weighted cross-entropy
+  - order of the grid
+  diverged_runs: never chosen, nor a combination with a diverged seed; no winner if no combination is
+    left
+model_assessment:
+  training_set: training + validation
+  seeds:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  evaluated_on: test part, once

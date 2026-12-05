@@ -28,9 +28,9 @@ from regabl import experiments as exp
 
 SCHEMA = 1
 CURVE_KEYS = ("train_loss", "train_bacc", "val_loss", "val_bacc")  # usual curves
-CURVE_DECIMALS = 4  # curves are only plotted: rounding keeps the files small
+CURVE_DIGITS = 4  # significant digits: curves are only plotted, files stay small
 ID_COLUMNS = ("dataset", "config", "fold", "phase", "seed")
-INFO_COLUMNS = ("seconds", "commit", "device")
+INFO_COLUMNS = ("seconds", "commit", "device", "torch")
 
 
 def _number(value):
@@ -61,9 +61,14 @@ def _check_metrics(name, metrics, required):
 
 
 @lru_cache(maxsize=None)
-def get_commit():
-    """Short hash of the code version, with '-dirty' if there are local changes."""
-    root = Path(__file__).resolve().parents[2]
+def get_commit(root=None):
+    """Short hash of the code version, with '-dirty' if there are local changes.
+
+    Untracked files count as changes (files written by the runs are in .gitignore).
+    Returns 'unknown' without Git (for example in a copy of the code without .git).
+    `root`: the repository; default, the one of this package.
+    """
+    root = Path(__file__).resolve().parents[2] if root is None else Path(root)
 
     def git(*args):
         return subprocess.run(["git", *args], cwd=root, check=True,
@@ -71,19 +76,23 @@ def get_commit():
 
     try:
         commit = git("rev-parse", "--short", "HEAD")
-        dirty = git("status", "--porcelain", "--untracked-files=no")
+        dirty = git("status", "--porcelain")
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return commit + "-dirty" if dirty else commit
 
 
 def make_record(dataset, config, fold, phase, seed, params, train,
-                val=None, test=None, *, seconds, device, commit=None):
+                val=None, test=None, *, seconds, device, commit=None, torch_version=None):
     """Build a validated record for one run. Raises ValueError if inconsistent.
 
     search / rerun: `train` and `val`. final: `train` (on train+val) and `test`.
     Each is a dict with at least "bacc" (fraction) and "loss".
+    `torch_version` defaults to the installed PyTorch.
     """
+    if torch_version is None:
+        import torch  # only for its version
+        torch_version = torch.__version__
     params = {name: _plain(value) for name, value in params.items()}
     exp.check_run(dataset, config, fold, phase, seed, params)
     final = phase == "final"
@@ -101,6 +110,7 @@ def make_record(dataset, config, fold, phase, seed, params, train,
         "seconds": float(seconds),
         "commit": get_commit() if commit is None else str(commit),
         "device": str(device),
+        "torch": str(torch_version),
     }
 
 
@@ -193,7 +203,8 @@ def load_all(root):
     flat = []
     for path in sorted(Path(root).glob("raw/*/*/fold*.jsonl")):
         for row in read_records(path):
-            item = {name: row[name] for name in ID_COLUMNS + INFO_COLUMNS}
+            item = {name: row[name] for name in ID_COLUMNS}
+            item.update({name: row.get(name) for name in INFO_COLUMNS})  # older rows: no torch
             item.update(row["params"])
             for split in ("train", "val", "test"):
                 for metric, value in (row[split] or {}).items():
@@ -213,7 +224,8 @@ def append_curve(root, record, history):
     """Save the per-epoch values of a search or rerun run.
 
     `history` maps a name (usually those in CURVE_KEYS) to a list of values;
-    all lists must have the same length. Values are rounded to CURVE_DECIMALS.
+    all lists must have the same length. Values keep CURVE_DIGITS significant digits,
+    so that small losses are not rounded to zero.
     """
     if record["phase"] == "final":
         raise ValueError("curves are saved only for search and rerun")
@@ -225,7 +237,7 @@ def append_curve(root, record, history):
         if name in row:
             raise ValueError(f"reserved curve name {name!r}")
         numbers = (_number(v) for v in values)
-        row[name] = [None if v is None else round(v, CURVE_DECIMALS) for v in numbers]
+        row[name] = [None if v is None else float(f"{v:.{CURVE_DIGITS}g}") for v in numbers]
     path = result_path(root, row["dataset"], row["config"], row["fold"], kind="curves")
     _append_line(path, row)
     return path

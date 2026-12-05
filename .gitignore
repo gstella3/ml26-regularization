@@ -7,3 +7,6 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 results/curves/
+results/pilot/
+results/DATA_KIND
+.DS_Store

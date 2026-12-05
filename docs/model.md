@@ -66,8 +66,9 @@ proposta, sezione "Modello e regolarizzatori"; qui come li realizza il codice.
    pesi non è finito, il run si ferma: tutte le metriche dei predittori valgono NaN, salvate
    come `null` da `results.py`; le curve arrivano fino a quell'epoca.
 8. **Metriche** (`metrics`, `log_probabilities`): balanced accuracy (media dei recall delle
-   classi presenti, come scikit-learn) e loss pesata, sulla media delle probabilità dei modelli
-   del predittore.
+   classi presenti, come scikit-learn; calcolata in float64 sulla CPU, quindi uguale su ogni
+   dispositivo, `mps` compreso) e loss pesata, sulla media delle probabilità dei modelli del
+   predittore.
 
 ## 4. Scelte e motivazioni
 

@@ -1,43 +1,126 @@
+"""Run the experiments: the protocol of docs/search.md on every (dataset, fold).
+
+    python scripts/run_experiments.py --jobs 8                       # everything
+    python scripts/run_experiments.py --datasets phoneme --folds 0 1 # a part
+    python scripts/run_experiments.py --fake --datasets credit-g --folds 0   # pilot
+
+Each (dataset, fold) is one task, run by one process with one thread. Runs already
+saved are skipped: after an interruption (Ctrl-C included), run the same command again.
+"""
 import argparse
-import json
-import os
-import subprocess
-from pathlib import Path
+import signal
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import torch
 
-from regabl.demo import run_one
+from regabl import results as res
+from regabl import search
+from regabl.data import DATASETS, EXPECTED_SHAPES, N_FOLDS, fake_fold, load_fold, load_raw
 
 
-def git_commit():
+def run_task(root, dataset, fold, fake, device, commit):
+    """One (dataset, fold); runs in a worker process."""
+    torch.set_num_threads(1)
+
+    def log(message):
+        print(f"[{dataset} fold {fold}] {message}", flush=True)
+
+    start = time.perf_counter()
+    summary = search.run_fold(root, dataset, fold, load=fake_fold if fake else load_fold,
+                              device=device, commit=commit, log=log)
+    missing = [c for c, params in summary.winners.items() if params is None]
+    log(f"finished in {(time.perf_counter() - start) / 60:.1f} min; "
+        f"configurations without a winner: {missing or 'none'}")
+    return summary
+
+
+def ignore_interrupt():
+    """Worker initializer: Ctrl-C is handled by the main process, which stops them all."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
+def stop_workers(pool):
+    """Terminate the worker processes at once and drop the tasks not started."""
+    if hasattr(pool, "terminate_workers"):  # Python >= 3.14
+        pool.terminate_workers()
+        return
+    processes = list((pool._processes or {}).values())  # Python 3.12-3.13 (Colab)
+    for process in processes:
+        process.terminate()
+    pool.shutdown(wait=False, cancel_futures=True)
+
+
+def run_parallel(tasks, jobs, args, root, commit):
+    """Run the tasks on `jobs` processes; returns the failed ones."""
+    failed = []
+    pool = ProcessPoolExecutor(max_workers=jobs, initializer=ignore_interrupt)
     try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True,
-                                       stderr=subprocess.DEVNULL).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "nessun-commit"
+        futures = {pool.submit(run_task, root, d, f, args.fake, args.device, commit): (d, f)
+                   for d, f in tasks}
+        for future in as_completed(futures):
+            try:
+                future.result()
+            except Exception as error:  # report and let the other tasks finish
+                failed.append(futures[future])
+                print(f"[{futures[future][0]} fold {futures[future][1]}] FAILED: "
+                      f"{error!r}", flush=True)
+    except KeyboardInterrupt:
+        stop_workers(pool)
+        raise
+    pool.shutdown()
+    return failed
 
 
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--folds", nargs="+", type=int, default=[0, 1, 2, 3, 4], choices=range(5))
-    p.add_argument("--epochs", type=int, default=20)
-    p.add_argument("--out", default="results/raw")
-    p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    args = p.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--datasets", nargs="+", default=list(DATASETS), choices=DATASETS)
+    parser.add_argument("--folds", nargs="+", type=int, default=list(range(N_FOLDS)),
+                        choices=range(N_FOLDS))
+    parser.add_argument("--jobs", type=int, default=1, help="processes in parallel")
+    parser.add_argument("--out", help="results folder (default: results, or results/pilot "
+                                      "with --fake)")
+    parser.add_argument("--device", default="cpu", choices=("cpu", "cuda", "mps"),
+                        help="cpu (default; see docs/decisions.md, 05/12)")
+    parser.add_argument("--fake", action="store_true",
+                        help="pilot: random data with the real sizes (fake_fold)")
+    parser.add_argument("--no-git", action="store_true",
+                        help="only in a copy of the code without Git (the zip of the "
+                             "submission): the rows get the commit 'unknown'")
+    args = parser.parse_args()
 
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    for fold in args.folds:
-        path = out / f"digits_fold{fold}.json"
-        if path.exists():
-            print(f"fold {fold}: gia' fatto, salto")
-            continue
-        result = run_one(fold, args.device, args.epochs)
-        result.update(commit=git_commit(), device=args.device, torch=torch.__version__)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(result, indent=2))
-        os.replace(tmp, path)
-        print(f"fold {fold}: train {result['train_bacc']:.3f}  val {result['val_bacc']:.3f}")
+    root = args.out or ("results/pilot" if args.fake else "results")
+    commit = res.get_commit()
+    try:
+        search.check_commit(commit, args.fake, no_git=args.no_git)
+        search.claim_root(root, "fake" if args.fake else "real", commit)
+    except ValueError as error:
+        sys.exit(f"error: {error}")
+    if not args.fake:
+        for dataset in args.datasets:  # download once, before the processes start
+            load_raw(dataset)
+
+    # longest tasks first (more examples, more steps per epoch)
+    # each (dataset, fold) once, even if repeated in the options: one process per file
+    tasks = sorted(((d, f) for d in dict.fromkeys(args.datasets)
+                    for f in sorted(set(args.folds))),
+                   key=lambda task: -EXPECTED_SHAPES[task[0]][0])
+    print(f"{len(tasks)} tasks, {args.jobs} processes, results in {root}, code {commit}",
+          flush=True)
+    failed = []
+    try:
+        if args.jobs == 1:
+            for dataset, fold in tasks:
+                run_task(root, dataset, fold, args.fake, args.device, commit)
+        else:
+            failed = run_parallel(tasks, args.jobs, args, root, commit)
+    except KeyboardInterrupt:
+        print("interrupted: run the same command again to resume", file=sys.stderr)
+        sys.exit(130)
+    if failed:
+        sys.exit(f"failed tasks: {failed}; run the same command again to resume")
 
 
 if __name__ == "__main__":

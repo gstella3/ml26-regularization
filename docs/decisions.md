@@ -1,6 +1,6 @@
 # Registro delle decisioni
 
-Scelte del progetto e uso di LLM. Ultimo aggiornamento: 04/12/2026.
+Scelte del progetto e uso di LLM. Ultimo aggiornamento: 05/12/2026.
 
 Per ogni scelta: data, cosa, perché. Non cancellare le voci superate: aggiungerne una nuova.
 In caso di conflitto con `proposal.md` vale questo registro.
@@ -39,7 +39,20 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 04/12 | Curve per epoca arrotondate a 4 decimali | servono solo per i grafici; file più piccoli per lo zip |
 | 04/12 | Run divergente: il training si ferma alla fine della prima epoca in cui la somma delle loss di training o uno dei pesi non è finito; `bacc` e `loss` di tutti i predittori diventano `null` (`results.py` accetta `bacc` nulla solo se anche la loss non è finita) | un run divergente non si sceglie mai: continuare fino a 105 epoche costa tempo e non cambia nulla |
 | 04/12 | Dal seed del run si ricavano 4 seed indipendenti: inizializzazione, ordine dei batch, Mix-Up, Dropout | con lo stesso seed tutte le configurazioni partono dagli stessi pesi e vedono gli stessi batch: le differenze vengono dai regolarizzatori |
+| 04/12 | Run divergenti nella riesecuzione e nella stima finale (proposta del 04/12, confermata dagli studenti): una combinazione con un seed divergente tra 100 e 103 non si sceglie; un run finale divergente si conta e si riporta, la media del turno si fa sui seed rimasti; se divergono tutti e 5 i seed, il turno manca e l'intervallo si calcola sulle differenze rimaste | stessa regola dei run divergenti nella ricerca; nessun dato si scarta senza dirlo |
+| 04/12 | Meno di 3 combinazioni valide (non divergenti) nella ricerca: si riaddestrano quelle che ci sono; se nessuna è valida, la configurazione non ha vincente in quel turno e si riporta come mancante | regola che mancava; non si sceglie mai un run divergente |
+| 04/12 | Esperimenti veri solo da codice salvato con commit: `run_experiments.py` rifiuta di partire con modifiche non salvate (commit `-dirty`) o senza Git. Il pilota usa `fake_fold` e scrive in una cartella marcata come "fake", che non si può mescolare con i risultati veri | la regola del congelamento diventa un controllo; ogni riga dei risultati porta il commit esatto del codice |
 | 04/12 | Inizializzazione He solo sui livelli nascosti; livello d'uscita con il default di PyTorch. Precisa la voce su He | He è pensata per i livelli seguiti da una ReLU; è la rete della prova su `digits` del 04/12 |
+| 05/12 | Anche i file non tracciati da Git rendono il codice `-dirty`: con un file nuovo non aggiunto al commit gli esperimenti veri non partono. Precisa la voce del 04/12 sul codice salvato con commit | un file di codice mai aggiunto a Git resterebbe fuori dal commit scritto nelle righe (code review del 05/12) |
+| 05/12 | Copia del codice senza Git (lo zip della consegna): gli esperimenti veri partono solo con l'opzione `--no-git` e le righe portano il commit `unknown`; dove Git c'è, l'opzione è rifiutata | la consegna deve essere replicabile dallo zip, che non contiene `.git`; nel nostro repository il controllo del commit resta com'è |
+| 05/12 | Una cartella di risultati veri accetta un solo commit: il primo run lo scrive nel marcatore `DATA_KIND`, una ripresa con un altro commit si ferma. Nel notebook il commit si fissa (`COMMIT`) invece di prendere sempre l'ultimo | una ripresa dopo un `git pull` mescolerebbe due versioni del codice nella stessa scelta del modello |
+| 05/12 | Spareggi: la balanced accuracy di validazione si confronta arrotondata a 10 decimali, nella ricerca e nella media dei 4 seed; nei file resta il valore pieno. Precisa la voce del 04/12 sugli spareggi | la stessa frazione di esempi corretti per classe può dare float diversi nell'ultima cifra (0,9800000000000001 e 0,9799999999999999 con 10 classi × 40): lo spareggio fissato (loss, poi ordine della griglia) non verrebbe mai applicato |
+| 05/12 | Esperimenti su CPU, anche su Colab (runtime CPU); `--device cpu` è il default. Sostituisce la T4 della proposta (sezione "Tempi") | con reti così piccole la GPU non accelera (misura sulla GPU dell'M2 in `proposal.md`); su CPU i run sono deterministici ([model.md](model.md)) |
+| 05/12 | Se ognuna delle 3 migliori combinazioni ha un seed divergente nella riesecuzione, la configurazione non ha vincente in quel turno e si riporta come mancante (non si passa alla quarta). Precisa la voce del 04/12 sui run divergenti. Proposta di Claude, confermata dagli studenti il 05/12 dopo la prova su `digits` | stessa regola del caso "nessuna combinazione valida"; nessuna riesecuzione in più decisa durante gli esperimenti; su `digits` nessuno dei 3072 run della ricerca diverge e il caso stimato ha circa lo 0,5% di probabilità di capitare almeno una volta in tutto l'esperimento ([search.md](search.md), sezione 6) |
+| 05/12 | Curve per epoca con 4 cifre significative. Sostituisce "arrotondate a 4 decimali" (04/12) | con 4 decimali le loss sotto 0,00005 diventano 0 e la coda delle curve sparisce in scala logaritmica |
+| 05/12 | `seconds` di una riga: durata dell'addestramento sulla prima riga che lo usa, 0 sulle altre righe dello stesso addestramento (configurazioni con lo stesso training) | la somma dei `seconds` dà il tempo di calcolo; prima un addestramento condiviso era contato più volte |
+| 05/12 | Ogni riga porta la versione di PyTorch (`torch`) | Mac e Colab possono avere versioni o build diverse: va saputo quale ha prodotto ogni run |
+| 05/12 | Dopo una modifica del disegno (parametri o valori della griglia), la ripresa si ferma se trova righe fuori dalla griglia attuale: i nuovi run vanno in un'altra cartella | le righe già salvate appartengono a un altro esperimento |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -47,7 +60,6 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | --- | --- |
 | Calendario | nuova proposta in `proposal.md`, sezione "Tempi" |
 | Divisione del lavoro | Persona 1: dati, analisi, grafici. Persona 2: modello, regolarizzatori, grid search |
-| Run divergenti nella riesecuzione e nella stima finale | una combinazione con un seed divergente nella riesecuzione (101-103) non si sceglie, come gli altri run divergenti; un run finale divergente si conta e si riporta, la media del turno si fa sui seed rimasti; se divergono tutti e 5 i seed, il turno manca e l'intervallo si calcola sulle differenze rimaste |
 
 ## Uso di LLM
 
@@ -101,6 +113,27 @@ Claude (Anthropic) è stato usato per:
   autori (con prova su `digits` ordinato per classe, fuori dal repository), divergenza
   controllata anche sui pesi, `bacc` nulla solo con loss non finita, `curves` obbligatorio,
   doppioni tolti dalla documentazione; proposta (da confermare) per i run divergenti nella
-  riesecuzione e nella stima finale.
+  riesecuzione e nella stima finale; prova dei test con 12 errori introdotti apposta in
+  `model.py`, `train.py` e `results.py`, uno alla volta, e prova dell'epoca in cui diverge He
+  con learning rate costante su `digits` (script fuori dal repository).
+- fase 3 del codice (04/12), piano approvato dagli studenti prima di iniziare (con le scelte
+  su run divergenti, meno di 3 combinazioni valide e codice salvato con commit): `search.py`,
+  `run_experiments.py` riscritto, `hyperparameters.py` e `write_hyperparameters.py` (file
+  `hyperparameters-setting.yaml` generato), notebook Colab, `tests/test_search.py`,
+  `tests/test_hyperparameters.py`, `docs/search.md`, README; pilota su `fake_fold`; prova dei
+  test con 10 errori introdotti apposta in `search.py` (script fuori dal repository).
+- code review della fase 3 (05/12, tutto il ramo `feature/proposal` più le modifiche non
+  salvate): 15 problemi verificati, più alcuni minori. Correzioni richieste dagli studenti
+  ("sistema tutto"): controllo del commit con i file non tracciati, opzione `--no-git` per lo
+  zip, un commit per cartella di risultati e `COMMIT` nel notebook, spareggi a 10 decimali,
+  Ctrl-C che ferma tutti i processi, CPU come dispositivo, curva salvata prima della riga,
+  testi di `hyperparameters-setting.yaml`, `seconds` contato una volta, regola per le 3
+  migliori tutte divergenti (proposta da Claude, confermata dagli studenti dopo la prova su `digits`), errore chiaro dopo una modifica
+  del disegno, dataset ripetuti, `balanced_accuracy` su `mps`, curve a 4 cifre significative,
+  versione di PyTorch nelle righe, test nuovi, documenti allineati (README, `proposal.md`,
+  `results.md`, `search.md`, notebook). Prove fuori dal repository: Ctrl-C con Python 3.12,
+  3.13 e 3.14 e sullo script vero, un run su `mps`, pilota su `fake_fold` con due turni in
+  parallelo, prova delle divergenze su `digits` (3072 run, nessuno divergente). Non corretto: la regola di scelta diversa nel ramo `feature/analysis` (va unificata
+  al merge, [search.md](search.md), sezione 7).
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

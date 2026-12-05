@@ -1,4 +1,5 @@
 import pytest
+import torch
 
 from regabl import experiments as exp
 from regabl import results as res
@@ -17,6 +18,7 @@ def record(config="B1", phase="search", seed=100, **params):
 
 def test_roundtrip_and_done_keys(tmp_path):
     first = record()
+    assert first["torch"] == torch.__version__
     path = res.append_record(tmp_path, first)
     assert path == tmp_path / "raw" / "credit-g" / "B1" / "fold0.jsonl"
     assert res.read_records(path) == [first]
@@ -157,10 +159,12 @@ def test_curves(tmp_path):
     res.append_curve(tmp_path, record(), history)
     (row,) = res.read_curves(tmp_path, "credit-g", "B1", 0)
     assert row["val_loss"] == [0.5, 0.4]
-    res.append_curve(tmp_path, record(lr=0.1), {"val_loss": [0.123456, float("nan")]})
+    res.append_curve(tmp_path, record(lr=0.1),
+                     {"val_loss": [0.123456, 0.0000123456, 0.0, float("nan")]})
     rounded = [r for r in res.read_curves(tmp_path, "credit-g", "B1", 0)
                if r["params"]["lr"] == 0.1]
-    assert rounded[0]["val_loss"] == [0.1235, None]
+    # 4 significant digits: a small loss is not rounded to zero
+    assert rounded[0]["val_loss"] == [0.1235, 1.235e-05, 0.0, None]
     with pytest.raises(ValueError):
         res.append_curve(tmp_path, record(), {**history, "val_loss": [0.1]})
     with pytest.raises(ValueError):

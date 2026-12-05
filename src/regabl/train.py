@@ -68,9 +68,12 @@ def mixup_loss(logits, y, y_partner, gamma, class_weights):
 
 
 def balanced_accuracy(pred, y, n_classes):
-    """Mean recall over the classes present in `y` (as scikit-learn)."""
-    counts = torch.bincount(y, minlength=n_classes)
-    hits = torch.bincount(y[pred == y], minlength=n_classes)
+    """Mean recall over the classes present in `y` (as scikit-learn).
+
+    Computed in float64 on the CPU: same value on every device (MPS has no float64).
+    """
+    counts = torch.bincount(y, minlength=n_classes).cpu()
+    hits = torch.bincount(y[pred == y], minlength=n_classes).cpu()
     present = counts > 0
     return (hits[present].double() / counts[present]).mean().item()
 
