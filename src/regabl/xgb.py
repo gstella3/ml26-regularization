@@ -6,7 +6,7 @@ For one (dataset, fold):
    log-loss, then the order of the grid (the same rule as the MLP);
 3. final: the winner trained on training + validation (seed 0), tested once.
 Without row or column sampling XGBoost is deterministic: the seed and the number of
-threads do not change the result (docs/decisions.md, 05/12). Every combination is
+threads do not change the result (docs/search.md, section 8). Every combination is
 therefore trained once: no rerun with other seeds, one final run per fold.
 
 Rows have the format of the MLP rows (docs/results.md), with the configuration "XGB",
@@ -121,7 +121,7 @@ def check_threads():
     """XGBoost runs only with PyTorch on one thread (as every run: run_experiments.py).
 
     XGBoost and PyTorch use different OpenMP libraries: on macOS the first parallel
-    PyTorch operation after an XGBoost training hangs (docs/decisions.md, 05/12).
+    PyTorch operation after an XGBoost training hangs (docs/search.md, section 8).
     """
     if torch.get_num_threads() != 1:
         raise RuntimeError("XGBoost runs with PyTorch on one thread: call "

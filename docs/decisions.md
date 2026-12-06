@@ -79,6 +79,7 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 06/12 | Sul poster la matrice degli effetti (`effects_matrix`, [analysis.md](analysis.md) sezione 7) al posto della figura a punti, che passa negli extra | scelta degli studenti prima degli esperimenti: nella figura a punti le barre del paper su credit-g (± 10) schiacciano le nostre |
 | 06/12 | Riferimenti della proposta completati (autori, sede, volume, pagine, anno, collegamento), controllati sulle fonti ufficiali; le pagine dell'articolo su SWA (UAI 2018) restano da verificare | la specifica chiede la bibliografia completa (sezione 9); fonti in `proposal.md`, "Riferimenti" |
 | 06/12 | Niente pilota su Colab (sostituisce "prima, pilota su Colab" nella voce del 06/12 sugli esperimenti): il primo run è quello vero, credit-g turni 0 e 1, che controlla XGBoost e PyTorch insieme su Linux e misura il tempo | scelta degli studenti: il pilota su dati casuali è già stato fatto sul Mac |
+| 06/12 | Risultati di tutti e due in una cartella di Drive condivisa (`ml26_results`), dataset diversi per ognuno; il notebook (in inglese) non chiede niente: commit dei run già nella cartella (`DATA_KIND`), altrimenti l'ultimo di `feature/proposal`; una cella per persona (phoneme; credit-g, mfeat-factors, cnae-9); niente pilota né cartella locale di riserva. Sostituisce `COMMIT` da fissare a mano (voce del 05/12) | scelta degli studenti: ogni dataset ha i suoi file, quindi due persone non scrivono mai lo stesso file; il commit preso dalla cartella è lo stesso per tutti |
 
 ## Da confermare insieme
 
@@ -216,5 +217,7 @@ Claude (Anthropic) è stato usato per:
 - stile delle figure (06/12): confronto in chat; dopo la scelta degli studenti, `plot_matrix`
   in `figures.py` con i test. Poi revisione dei documenti modificati il 06/12 (`/code-review`) e
   correzioni chieste dagli studenti.
+- notebook per la cartella condivisa e commenti del codice senza italiano né date (06/12),
+  chiesti dagli studenti.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

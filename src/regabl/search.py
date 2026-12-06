@@ -100,7 +100,7 @@ def select_winner(rows, config):
 
     Ties: lower mean validation loss, then grid order. A combination with a diverged
     run among its 4 seeds is never chosen. Returns None if no combination is valid, or
-    if each of the top combinations has a diverged run (docs/decisions.md, 05/12);
+    if each of the top combinations has a diverged run (docs/search.md);
     raises ValueError if a rerun is missing.
     """
     rank = _grid_position(config)
@@ -242,7 +242,7 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
 
 
 def check_commit(commit, fake, no_git=False):
-    """Real experiments run only from committed code (docs/decisions.md, 04/12 and 05/12).
+    """Real experiments run only from committed code (docs/search.md).
 
     `no_git` is for a copy of the code without Git (the zip of the submission): the
     version cannot be checked and the rows get the commit 'unknown'.

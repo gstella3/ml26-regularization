@@ -139,30 +139,28 @@ Il token non va mai scritto in codice, notebook, file del repository o chat.
    dalla scheda GitHub autorizzando l'accesso ai repository privati.
 2. Icona a chiave (*Secrets*) → segreto `GH_TOKEN` → abilitare *Notebook access*.
 3. *Runtime* → *Change runtime type* → CPU (la GPU non serve).
-4. Eseguire le celle in ordine.
+4. Eseguire la cella di preparazione e quella con i propri dataset (sezione 3.4).
 
 ### 3.3 Estensione Colab per VS Code
 
 1. Installare l'estensione **Colab** (editore Google) e **Jupyter**.
 2. Aprire `notebooks/colab_runner.ipynb`.
 3. *Select Kernel* → *Colab* → accedere con il proprio account e scegliere il runtime.
-4. Eseguire le celle. Se i Secrets non sono disponibili, incollare il token nel campo
-   che compare.
+4. Eseguire le celle come nella sezione 3.4. Se i Secrets non sono disponibili, incollare il
+   token nel campo che compare.
 
 Il codice gira sul server di Colab, non sul portatile. Il supporto a Google Drive
 nell'estensione è recente: verificare con un file di prova.
 
 ### 3.4 Dove finiscono i risultati
 
-- Drive montato: `MyDrive/ml26_results`.
-- Drive non disponibile: `/content/results`, che **si perde alla chiusura della
-  sessione**. Scaricare i file prima.
-
-Nel notebook si scelgono il commit (`COMMIT`; vuoto vuol dire l'ultimo di `main`, quindi il codice
-di un altro branch va indicato con il suo commit), il pilota (`PILOT`, dati casuali in una cartella
-a parte), i dataset, i turni e il numero di processi. Se si lavora con due account, ognuno esegue
-dataset diversi (regole nella sezione 4): lo stesso dataset e turno non deve girare in due posti
-nello stesso momento sulla stessa cartella.
+In una cartella di Drive condivisa, `MyDrive/ml26_results`: uno dei due la crea e la condivide come
+editor, l'altro la aggiunge a *Il mio Drive* come scorciatoia con lo stesso nome. Nel notebook non
+si scrive niente: si esegue la cella di preparazione e poi quella con i propri dataset (una per
+persona). Il commit è quello dei run già nella cartella (scritto in `DATA_KIND`),
+altrimenti l'ultimo di `feature/proposal`. Il secondo parte quando nella cartella ci sono
+`DATA_KIND`, `raw/` e `curves/`: su Drive due cartelle possono avere lo stesso nome, e due runtime
+che le creano insieme ne farebbero due.
 
 ## 4. Lavorare in due
 
@@ -178,7 +176,7 @@ Poi pull request, controllata dall'altro.
 Per i run sperimentali (quando ci saranno):
 
 - ognuno esegue dataset diversi, con il proprio account;
-- stesso commit per tutti i run (nel notebook `COMMIT`; lo script rifiuta un altro commit
-  nella stessa cartella);
+- stesso commit per tutti i run (il notebook prende quello della cartella; lo script rifiuta
+  un altro commit nella stessa cartella);
 - un dataset resta sulla stessa persona e sullo stesso tipo di macchina;
 - notebook senza output prima di ogni commit.

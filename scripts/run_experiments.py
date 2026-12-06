@@ -97,7 +97,7 @@ def main():
     parser.add_argument("--out", help="results folder (default: results, or results/pilot "
                                       "with --fake)")
     parser.add_argument("--device", default="cpu", choices=("cpu", "cuda", "mps"),
-                        help="for the MLP: cpu (default; see docs/decisions.md, 05/12)")
+                        help="for the MLP: cpu (default; the GPU does not help: docs/proposal.md)")
     parser.add_argument("--fake", action="store_true",
                         help="pilot: random data with the real sizes (fake_fold)")
     parser.add_argument("--no-git", action="store_true",

@@ -4,8 +4,8 @@ Everything is built from the tables of analysis.analyze() and from the saved cur
 Figures are saved as PNG and PDF (vector, for printing). Colors: blue = ours, gray =
 paper; orange is the second series in the curves (always also told apart by labels). In the
 effects matrix, blue/orange mean better/worse than B0 instead.
-Matplotlib's Figure is used directly, so no display is needed. Which of these files go
-on the poster is the students' choice: "poster/" holds those listed in docs/proposal.md.
+Matplotlib's Figure is used directly, so no display is needed. "poster/" holds the
+figures listed in docs/proposal.md, "extra/" the others.
 """
 import math
 import warnings
@@ -33,9 +33,8 @@ RESTARTS = tr.SNAPSHOT_EPOCHS[:-1]  # end of the first two cosine cycles (epochs
 # Reference rows of the main table: the paper's Table 2 (one split).
 PAPER_ROWS = {"Paper: MLP": "MLP", "Paper: XGBoost": "XGBoost",
               "Paper: MLP + cocktail (13)": "MLP+cocktail"}
-# Rows of the compact table on the poster, chosen by the students before the experiments
-# (docs/decisions.md, 06/12): baselines, each regularizer on B0 (as in the paper's
-# Table 11), cocktail, XGBoost, then the paper's rows.
+# Rows of the compact table on the poster, fixed before the experiments: baselines, each
+# regularizer on B0 (as in the paper's Table 11), cocktail, XGBoost, then the paper's rows.
 COMPACT_ROWS = ("B0", "B1", "B0+L2", "B0+DO", "B0+BN", "B0+SE", "B0+SWA", "B0+MU", "CT", "XGB",
                 *PAPER_ROWS)
 TABLE_NOTE = ("Balanced accuracy (%), mean ± sd between folds. [n/N]: only n of the N "

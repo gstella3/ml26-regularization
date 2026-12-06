@@ -60,6 +60,6 @@ def init_weights(model, generator=None):
 def decayed_parameters(model):
     """Parameters penalised by L2: the weights of the Linear layers only.
 
-    Biases and BatchNorm parameters are excluded (docs/decisions.md, 04/12).
+    Biases and BatchNorm parameters are excluded (docs/regularizers.md).
     """
     return [m.weight for m in model.modules() if isinstance(m, nn.Linear)]

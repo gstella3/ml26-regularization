@@ -21,7 +21,7 @@ from regabl import search
 from regabl import xgb
 from regabl.data import DATASETS, N_FOLDS
 
-MARGIN = 1.0              # points: negligible / relevant threshold (decisions, 04/12)
+MARGIN = 1.0              # points: negligible / relevant threshold (docs/decisions.md)
 N_TEST_OVER_TRAIN = 0.25  # Nadeau-Bengio correction: test 20%, training + validation 80%
 MIN_FOLDS = 2             # with fewer paired folds there is no interval: "not evaluable"
 BOUNDARY_MIN_VALUES = 3   # grid boundary counted only for parameters with >= 3 values

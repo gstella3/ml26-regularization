@@ -1,6 +1,6 @@
 """Reference numbers from Kadra et al. (2021), in points of balanced accuracy.
 
-Checked against the PDF (arXiv 2106.11189v2) on 03/12/2026: Table 2 (MLP, XGB., MLP+C),
+Checked against the PDF (arXiv 2106.11189v2): Table 2 (MLP, XGB., MLP+C),
 Table 11 (all columns used), Figure 3 and Figure 6 (selection counts), Table 9 (classes).
 SE_DIFFERENCE is not from the paper: it is our own binomial approximation.
 """
