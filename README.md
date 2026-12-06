@@ -37,7 +37,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     ├── notebooks/
     │   └── colab_runner.ipynb        solo per avviare i run su Colab
     ├── tests/                        test con pytest
-    └── results/                      risultati (results/raw/ non va in Git)
+    └── results/                      risultati e analisi (tutta la cartella è fuori da Git)
 
 Rete, training e regolarizzatori: [docs/model.md](docs/model.md) e
 [docs/regularizers.md](docs/regularizers.md); analisi: [docs/analysis.md](docs/analysis.md).
@@ -105,7 +105,9 @@ Esperimenti (solo da codice salvato con commit; dettagli in [docs/search.md](doc
 I run già salvati vengono saltati: dopo un'interruzione (anche Ctrl-C, che ferma tutti i
 processi) basta rilanciare lo stesso comando. Una cartella di risultati veri accetta **un solo
 commit**: se il codice è cambiato lo script si ferma, e per i nuovi run serve un'altra cartella
-`--out`. Anche un file non aggiunto a Git conta come modifica non salvata.
+`--out` (per esempio `results/v2`). Anche un file non aggiunto a Git conta come modifica non
+salvata: per questo le cartelle `--out` di esperimenti e analisi vanno dentro `results/`, che Git
+ignora, o fuori dal repository.
 
 Analisi (si ferma se manca un run; file scritti e opzioni in [docs/analysis.md](docs/analysis.md)):
 

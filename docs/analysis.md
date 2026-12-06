@@ -17,7 +17,8 @@ etichette, figure) sono in inglese, come il poster.
     python scripts/run_analysis.py --root results
     python scripts/run_analysis.py --root <pilota> --datasets credit-g --folds 0 1
 
-Opzioni: `--out` (default `<root>/analysis`), `--datasets` e `--folds` (per analizzare solo una
+Opzioni: `--out` (default `<root>/analysis`; dentro `results/` o fuori dal repository, come
+spiegato nel [README](../README.md), sezione 2), `--datasets` e `--folds` (per analizzare solo una
 parte, per esempio il pilota), `--fold` (turno delle curve, numerato da 0; default 1, il "turno 1"
 della proposta), `--compact-configs` (righe della tabella compatta, in ordine; default tutte),
 `--no-figures`.

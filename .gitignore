@@ -1,12 +1,10 @@
 .venv/
 data/
-results/raw/
+# everything a run or an analysis writes: an untracked file makes the code -dirty
+results/
 .env
 .ipynb_checkpoints/
 __pycache__/
 *.egg-info/
 .pytest_cache/
-results/curves/
-results/pilot/
-results/DATA_KIND
 .DS_Store

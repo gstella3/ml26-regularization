@@ -1,6 +1,6 @@
 # Registro delle decisioni
 
-Scelte del progetto e uso di LLM. Ultimo aggiornamento: 05/12/2026.
+Scelte del progetto e uso di LLM. Ultimo aggiornamento: 06/12/2026.
 
 Per ogni scelta: data, cosa, perché. Non cancellare le voci superate: aggiungerne una nuova.
 In caso di conflitto con `proposal.md` vale questo registro.
@@ -73,6 +73,7 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 05/12 | Tempo di un addestramento: media sui run di ricerca (seed 100); un addestramento condiviso (righe con `seconds` 0) prende la durata della riga che ce l'ha; il totale conta ogni addestramento una volta. Il costo in più di SE e SWA non si misura a parte | il retraining finale usa più dati; SE e SWA condividono l'addestramento della configurazione senza di loro |
 | 05/12 | Tempi confrontabili solo tra run della stessa macchina: `times_total.csv` riporta le versioni di PyTorch e XGBoost e l'analisi avvisa se sono più di una | le righe non registrano la macchina; le configurazioni di uno stesso turno girano nello stesso processo |
 | 05/12 | Output aggiunti all'analisi: tempi di calcolo, figura `xgb` (con MLP + cocktail − XGBoost della Tabella 2 in grigio), tabella dei verdetti, tabella compatta (righe scelte dagli studenti con `--compact-configs`), frequenze dei valori scelti, bordo della griglia, run divergenti. Nei file i valori sono in inglese; nelle curve la banda è limitata ai valori possibili (loss ≥ 0, accuratezza ≤ 1) | chiesti dagli studenti perché i risultati coprano tutto il lavoro, efficienza compresa (la specifica la chiede nella discussione) |
+| 06/12 | Tutta la cartella `results/` è esclusa da Git (prima solo `raw/`, `curves/`, `pilot/` e `DATA_KIND`); le cartelle `--out` di esperimenti e analisi vanno dentro `results/` o fuori dal repository. Precisa la voce del 05/12 sui file non tracciati | l'analisi scrive per default in `results/analysis/`, che non era esclusa: un suo file non tracciato rende il codice `-dirty` e gli esperimenti veri non ripartono (revisione del codice del 06/12, riprodotto in una copia del repository) |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -191,5 +192,13 @@ Claude (Anthropic) è stato usato per:
   figure guardate una per una; prova dei test con 33 errori introdotti apposta in `analysis.py`
   e `figures.py` (31 presi; uno coperto poi da un controllo nuovo, l'altro non cambia il
   comportamento; script fuori dal repository).
+- revisione del codice dopo la fase 5 (06/12, `/ultrareview` chiesta dagli studenti):
+  verifica dei 4 punti trovati. Un problema vero: `results/analysis/` non era esclusa da Git e
+  bloccava gli esperimenti veri (riprodotto in una copia del repository). Tre punti minori,
+  lasciati come sono: le curve calcolate per tutte le configurazioni ma salvate solo per B1 e CT
+  (circa +8-18% di tempo per addestramento su `fake_fold`, risultati identici bit per bit con
+  le curve spente; script fuori dal repository), `same_training` che ripete
+  `search.training_regs`, `_check_params` che ripete `_DECAY_RULES`. Correzione chiesta
+  dagli studenti solo per il primo: `.gitignore`, README, `analysis.md`.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.
