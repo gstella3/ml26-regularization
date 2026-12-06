@@ -74,6 +74,9 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 05/12 | Tempi confrontabili solo tra run della stessa macchina: `times_total.csv` riporta le versioni di PyTorch e XGBoost e l'analisi avvisa se sono più di una | le righe non registrano la macchina; le configurazioni di uno stesso turno girano nello stesso processo |
 | 05/12 | Output aggiunti all'analisi: tempi di calcolo, figura `xgb` (con MLP + cocktail − XGBoost della Tabella 2 in grigio), tabella dei verdetti, tabella compatta (righe scelte dagli studenti con `--compact-configs`), frequenze dei valori scelti, bordo della griglia, run divergenti. Nei file i valori sono in inglese; nelle curve la banda è limitata ai valori possibili (loss ≥ 0, accuratezza ≤ 1) | chiesti dagli studenti perché i risultati coprano tutto il lavoro, efficienza compresa (la specifica la chiede nella discussione) |
 | 06/12 | Tutta la cartella `results/` è esclusa da Git (prima solo `raw/`, `curves/`, `pilot/` e `DATA_KIND`); le cartelle `--out` di esperimenti e analisi vanno dentro `results/` o fuori dal repository. Precisa la voce del 05/12 sui file non tracciati | l'analisi scrive per default in `results/analysis/`, che non era esclusa: un suo file non tracciato rende il codice `-dirty` e gli esperimenti veri non ripartono (revisione del codice del 06/12, riprodotto in una copia del repository) |
+| 06/12 | Esperimenti veri tutti su Colab (runtime CPU), come nella proposta; prima, pilota su Colab con `--fake` (`PILOT = True` nel notebook, stesso comando misurato sul Mac) | scelta degli studenti (proposta alternativa di Claude: tutto sul Mac). XGBoost e PyTorch insieme su Linux non sono provati ([search.md](search.md), sezione 8) e il tempo su Colab non è misurato: il pilota controlla entrambi |
+| 06/12 | Righe della tabella compatta del poster: B0, B1, B0+L2, B0+DO, B0+BN, B0+SE, B0+SWA, B0+MU, CT, XGB e le tre righe del paper (`figures.COMPACT_ROWS`, default di `--compact-configs`) | scelte dagli studenti prima degli esperimenti: baseline, ogni regolarizzatore su B0 come nella Tabella 11 del paper, cocktail e XGBoost; la tabella completa resta nei file consegnati |
+| 06/12 | Riferimenti della proposta completati (autori, sede, volume, pagine, anno, collegamento), controllati sulle fonti ufficiali; le pagine dell'articolo su SWA (UAI 2018) restano da verificare | la specifica chiede la bibliografia completa (sezione 9); dblp blocca l'accesso automatico e gli atti di UAI 2018 non hanno DOI |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -200,5 +203,16 @@ Claude (Anthropic) è stato usato per:
   le curve spente; script fuori dal repository), `same_training` che ripete
   `search.training_regs`, `_check_params` che ripete `_DECAY_RULES`. Correzione chiesta
   dagli studenti solo per il primo: `.gitignore`, README, `analysis.md`.
+- punti aperti prima del congelamento (06/12): elenco in chat, domande agli studenti e
+  trascrizione delle loro scelte (esperimenti su Colab, righe della tabella compatta; calendario
+  e divisione del lavoro lasciati da parte dagli studenti). `COMPACT_ROWS` in `figures.py` con il
+  suo test; opzione `PILOT` e tempo trascorso nel notebook Colab, con il commento su `COMMIT` vuoto
+  (l'ultimo di `main`, che non ha il codice delle fasi 2-5); riferimenti completati dopo il
+  controllo su NeurIPS, JMLR, PMLR, Crossref, arXiv e sito di ICLR.
+- spiegazioni in chat (06/12), senza modifiche al codice: struttura del codice e pilota; figure
+  del pilota (analisi rifatta fuori dal repository); come il paper presenta i risultati, con le
+  sue figure mostrate dal sito ar5iv; anteprima di figure "in stile paper" con numeri inventati
+  (script fuori dal repository, stile non ancora scelto dagli studenti); primo run su Colab,
+  CPU o GPU, processi in parallelo e tempi stimati dalle misure sul Mac (su Colab non misurati).
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

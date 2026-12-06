@@ -158,7 +158,9 @@ nell'estensione è recente: verificare con un file di prova.
 - Drive non disponibile: `/content/results`, che **si perde alla chiusura della
   sessione**. Scaricare i file prima.
 
-Nel notebook si scelgono il commit (`COMMIT`), i dataset, i turni e il numero di processi. Se
+Nel notebook si scelgono il commit (`COMMIT`; vuoto vuol dire l'ultimo di `main`, quindi il codice di
+un altro branch va indicato con il suo commit), il pilota (`PILOT`, dati casuali in una cartella a
+parte), i dataset, i turni e il numero di processi. Se
 si lavora con due account, ognuno esegue dataset diversi (regole nella sezione 4): lo stesso
 dataset e turno non deve girare in due posti nello stesso momento sulla stessa cartella.
 

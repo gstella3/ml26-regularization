@@ -29,7 +29,8 @@ def main(argv=None):
     parser.add_argument("--fold", type=int, default=1,
                         help="fold of the learning curves (0-based; default 1)")
     parser.add_argument("--compact-configs", nargs="+", default=None,
-                        help="rows of the compact table, in order (default: all)")
+                        help="rows of the compact table, in order "
+                             "(default: figures.COMPACT_ROWS, fixed before the experiments)")
     parser.add_argument("--no-figures", action="store_true")
     args = parser.parse_args(argv)
     out = Path(args.out or Path(args.root) / "analysis")

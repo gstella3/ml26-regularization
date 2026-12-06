@@ -20,7 +20,8 @@ etichette, figure) sono in inglese, come il poster.
 Opzioni: `--out` (default `<root>/analysis`; dentro `results/` o fuori dal repository, come
 spiegato nel [README](../README.md), sezione 2), `--datasets` e `--folds` (per analizzare solo una
 parte, per esempio il pilota), `--fold` (turno delle curve, numerato da 0; default 1, il "turno 1"
-della proposta), `--compact-configs` (righe della tabella compatta, in ordine; default tutte),
+della proposta), `--compact-configs` (righe della tabella compatta, in ordine; default `figures.COMPACT_ROWS`,
+fissate prima degli esperimenti: [decisions.md](decisions.md), 06/12),
 `--no-figures`.
 
 Se manca un run l'analisi si ferma, stampa l'elenco dei problemi, esce con codice 1 e non scrive
@@ -138,7 +139,7 @@ Quali mettere nel poster lo decidono gli studenti.
 | File | Contenuto | Cartella |
 | --- | --- | --- |
 | `main_table.md/.csv` | configurazioni e righe del paper; per dataset Train, Val, Test (media ± dev. standard tra turni) e Paper; `[n/N]` se solo n turni su N hanno un valore | poster |
-| `main_table_compact.md/.csv` | come sopra, solo Test e Paper; righe scelte con `--compact-configs` | poster |
+| `main_table_compact.md/.csv` | come sopra, solo Test e Paper; righe di `COMPACT_ROWS` (o di `--compact-configs`) | poster |
 | `effects` | un pannello per dataset: effetto di WD, DO, BN, SE, SWA, MU, noi e paper; ombreggiati i tre effetti di H1 | poster |
 | `cocktail_loo` | sopra il guadagno del cocktail su B0 (paper 13, noi 6); sotto la variazione togliendo ogni componente, con la frequenza di scelta nel paper | poster |
 | `curves_<dataset>` | loss e balanced accuracy per epoca delle vincenti di B1 e CT: media ± dev. standard sui 4 seed di selezione (banda limitata ai valori possibili), restart alle epoche 15 e 45, punto del predittore finale | poster: phoneme, cnae-9; extra: gli altri |

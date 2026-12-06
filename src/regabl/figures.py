@@ -30,6 +30,11 @@ RESTARTS = tr.SNAPSHOT_EPOCHS[:-1]  # end of the first two cosine cycles (epochs
 # Reference rows of the main table: the paper's Table 2 (one split).
 PAPER_ROWS = {"Paper: MLP": "MLP", "Paper: XGBoost": "XGBoost",
               "Paper: MLP + cocktail (13)": "MLP+cocktail"}
+# Rows of the compact table on the poster, chosen by the students before the experiments
+# (docs/decisions.md, 06/12): baselines, each regularizer on B0 (as in the paper's
+# Table 11), cocktail, XGBoost, then the paper's rows.
+COMPACT_ROWS = ("B0", "B1", "B0+L2", "B0+DO", "B0+BN", "B0+SE", "B0+SWA", "B0+MU", "CT", "XGB",
+                *PAPER_ROWS)
 TABLE_NOTE = ("Balanced accuracy (%), mean ± sd between folds. [n/N]: only n of the N "
               "folds have a value (no winner, or every final run diverged). Paper: one "
               "split; for B0+X, the plain MLP of Table 2 plus the effect of X in Table 11.")
@@ -362,8 +367,10 @@ def make_all(root, out, tables, fold=1, compact_configs=None):
 
     <out>/poster: the elements listed in docs/proposal.md; <out>/extra: the others.
     `fold`: fold of the learning curves (0-based; the proposal's "turn 1" is fold=1).
-    `compact_configs`: rows of the compact table (default all). Returns the PNG paths.
+    `compact_configs`: rows of the compact table (default COMPACT_ROWS). Returns the
+    PNG paths.
     """
+    compact_configs = COMPACT_ROWS if compact_configs is None else compact_configs
     out = Path(out)
     poster, extra = out / "poster", out / "extra"
     poster.mkdir(parents=True, exist_ok=True)

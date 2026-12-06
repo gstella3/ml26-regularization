@@ -94,3 +94,6 @@ def test_figures_of_part_of_the_results(fake, tmp_path):
     table = figures.main_table(tables["summary"])
     assert list(table.columns.get_level_values(0).unique()) == ["credit-g"]
     assert table.loc["B1+BN", ("credit-g", "Test")].endswith(" [1/2]")  # fold 3: no winner
+    compact = pd.read_csv(tmp_path / "poster" / "main_table_compact.csv", header=[0, 1],
+                          index_col=0)
+    assert list(compact.index) == list(figures.COMPACT_ROWS)  # the rows fixed in advance

@@ -1,6 +1,6 @@
 # Ablation dei regolarizzatori per MLP su dati tabulari
 
-> Ultimo aggiornamento: 04/12/2026. Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
+> Ultimo aggiornamento: 06/12/2026 (riferimenti). Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
 >
 > I punti marcati **[DA CONFERMARE]** o **[DA COMPLETARE]** vanno chiusi prima del commit che congela ipotesi e codice di analisi.
 
@@ -355,16 +355,16 @@ Non si usano tagli che tolgono la model selection a una configurazione (per esem
 
 ## Riferimenti
 
-**[DA COMPLETARE]** Per la consegna servono anche volume e pagine di ogni voce, con numerazione richiamata nel testo.
+Dati controllati il 06/12 sulle fonti ufficiali: pagine di NeurIPS, JMLR e PMLR; Crossref per ACM, IEEE e Springer; arXiv e sito di ICLR per gli articoli di ICLR, i cui atti sono solo online e non hanno volume né pagine. Le pagine di [6] **non sono verificate**: gli atti di UAI 2018 non hanno DOI e dblp blocca l'accesso automatico; vanno controllate a mano. Nel poster i numeri si richiamano nel testo (specifica del corso, sezione 9).
 
-1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. In *Advances in Neural Information Processing Systems 34* (NeurIPS 2021), pp. 23928-23941, 2021. Versione pubblicata: https://proceedings.neurips.cc/paper_files/paper/2021/hash/c902b497eb972281fb5b4e206db38ee6-Abstract.html (l'appendice, con le Tabelle 4 e 9-13, è nel materiale supplementare). Preprint: arXiv:2106.11189. Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets (implementazione in https://github.com/automl/Auto-PyTorch, branch `regularization_cocktails`)
-2. Srivastava, N. et al. *Dropout: A Simple Way to Prevent Neural Networks from Overfitting*. JMLR 15, 2014.
-3. Ioffe, S., Szegedy, C. *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift*. ICML 2015. arXiv:1502.03167.
-4. Loshchilov, I., Hutter, F. *SGDR: Stochastic Gradient Descent with Warm Restarts*. ICLR 2017. arXiv:1608.03983.
-5. Huang, G. et al. *Snapshot Ensembles: Train 1, Get M for Free*. ICLR 2017. arXiv:1704.00109.
-6. Izmailov, P. et al. *Averaging Weights Leads to Wider Optima and Better Generalization*. UAI 2018. arXiv:1803.05407.
-7. Zhang, H. et al. *mixup: Beyond Empirical Risk Minimization*. ICLR 2018. arXiv:1710.09412.
-8. Nadeau, C., Bengio, Y. *Inference for the Generalization Error*. Machine Learning 52, 2003.
-9. Chen, T., Guestrin, C. *XGBoost: A Scalable Tree Boosting System*. KDD 2016. arXiv:1603.02754.
-10. He, K., Zhang, X., Ren, S., Sun, J. *Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification*. ICCV 2015. arXiv:1502.01852.
-11. Benavoli, A., Corani, G., Demšar, J., Zaffalon, M. *Time for a Change: a Tutorial for Comparing Multiple Classifiers Through Bayesian Analysis*. JMLR 18(77):1-36, 2017.
+1. Kadra, A., Lindauer, M., Hutter, F., Grabocka, J. *Well-tuned Simple Nets Excel on Tabular Datasets*. Advances in Neural Information Processing Systems 34 (NeurIPS 2021), pp. 23928-23941, 2021. Versione pubblicata: https://proceedings.neurips.cc/paper_files/paper/2021/hash/c902b497eb972281fb5b4e206db38ee6-Abstract.html (l'appendice, con le Tabelle 4 e 9-13, è nel materiale supplementare). Preprint: arXiv:2106.11189. Codice: https://github.com/releaunifreiburg/WellTunedSimpleNets (implementazione in https://github.com/automl/Auto-PyTorch, branch `regularization_cocktails`)
+2. Srivastava, N., Hinton, G., Krizhevsky, A., Sutskever, I., Salakhutdinov, R. *Dropout: A Simple Way to Prevent Neural Networks from Overfitting*. Journal of Machine Learning Research 15(56), pp. 1929-1958, 2014. https://jmlr.org/papers/v15/srivastava14a.html
+3. Ioffe, S., Szegedy, C. *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift*. International Conference on Machine Learning (ICML 2015), PMLR 37, pp. 448-456, 2015. https://proceedings.mlr.press/v37/ioffe15.html
+4. Loshchilov, I., Hutter, F. *SGDR: Stochastic Gradient Descent with Warm Restarts*. International Conference on Learning Representations (ICLR 2017), 2017. arXiv:1608.03983.
+5. Huang, G., Li, Y., Pleiss, G., Liu, Z., Hopcroft, J. E., Weinberger, K. Q. *Snapshot Ensembles: Train 1, Get M for Free*. International Conference on Learning Representations (ICLR 2017), 2017. arXiv:1704.00109.
+6. Izmailov, P., Podoprikhin, D., Garipov, T., Vetrov, D., Wilson, A. G. *Averaging Weights Leads to Wider Optima and Better Generalization*. Conference on Uncertainty in Artificial Intelligence (UAI 2018), pp. 876-885 [pagine da verificare], 2018. http://auai.org/uai2018/proceedings/papers/313.pdf
+7. Zhang, H., Cisse, M., Dauphin, Y. N., Lopez-Paz, D. *mixup: Beyond Empirical Risk Minimization*. International Conference on Learning Representations (ICLR 2018), 2018. arXiv:1710.09412.
+8. Nadeau, C., Bengio, Y. *Inference for the Generalization Error*. Machine Learning 52(3), pp. 239-281, 2003. https://doi.org/10.1023/A:1024068626366
+9. Chen, T., Guestrin, C. *XGBoost: A Scalable Tree Boosting System*. Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD 2016), pp. 785-794, 2016. https://doi.org/10.1145/2939672.2939785
+10. He, K., Zhang, X., Ren, S., Sun, J. *Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification*. IEEE International Conference on Computer Vision (ICCV 2015), pp. 1026-1034, 2015. https://doi.org/10.1109/ICCV.2015.123
+11. Benavoli, A., Corani, G., Demšar, J., Zaffalon, M. *Time for a Change: a Tutorial for Comparing Multiple Classifiers Through Bayesian Analysis*. Journal of Machine Learning Research 18(77), pp. 1-36, 2017. https://jmlr.org/papers/v18/16-305.html
