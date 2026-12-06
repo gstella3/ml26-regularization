@@ -70,9 +70,10 @@ def test_whole_script_writes_every_file(fake, tmp_path):
     for name in script().CSV_TABLES:
         assert (out / f"{name}.csv").exists(), name
     poster, extra = out / "figures" / "poster", out / "figures" / "extra"
-    for folder, names in ((poster, ("effects", "cocktail_loo", "curves_phoneme", "curves_cnae-9")),
-                          (extra, ("xgb", "agreement", "effects_vs_B1", "curves_credit-g",
-                                   "curves_mfeat-factors"))):
+    for folder, names in ((poster, ("effects_matrix", "cocktail_loo", "curves_phoneme",
+                                    "curves_cnae-9")),
+                          (extra, ("effects", "xgb", "agreement", "effects_vs_B1",
+                                   "curves_credit-g", "curves_mfeat-factors"))):
         for name in names:
             for suffix in (".png", ".pdf"):
                 path = folder / f"{name}{suffix}"
@@ -89,8 +90,9 @@ def test_figures_of_part_of_the_results(fake, tmp_path):
     tables = an.analyze(fake.root, ("credit-g",), (2, 3))
     with pytest.warns(UserWarning, match="fold 1 was not analysed"):
         written = figures.make_all(fake.root, tmp_path, tables, fold=1)
-    assert {p.name for p in written} == {"effects.png", "cocktail_loo.png", "xgb.png",
-                                         "agreement.png", "effects_vs_B1.png"}
+    assert {p.name for p in written} == {"effects_matrix.png", "effects.png",
+                                         "cocktail_loo.png", "xgb.png", "agreement.png",
+                                         "effects_vs_B1.png"}
     table = figures.main_table(tables["summary"])
     assert list(table.columns.get_level_values(0).unique()) == ["credit-g"]
     assert table.loc["B1+BN", ("credit-g", "Test")].endswith(" [1/2]")  # fold 3: no winner

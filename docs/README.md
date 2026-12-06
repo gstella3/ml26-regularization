@@ -1,10 +1,10 @@
 # Documentazione tecnica
 
-Indice e stato dei lavori. Ultimo aggiornamento: 05/12/2026.
+Indice e stato dei lavori. Ultimo aggiornamento: 06/12/2026.
 
 | Documento | Contenuto | Stato |
 | --- | --- | --- |
-| [proposal.md](proposal.md) | disegno sperimentale, ipotesi, protocollo | proposta, con punti da confermare |
+| [proposal.md](proposal.md) | disegno sperimentale, ipotesi, protocollo | proposta |
 | [decisions.md](decisions.md) | scelte, punti aperti, uso di LLM | da tenere aggiornato |
 | [data.md](data.md) | `src/regabl/data.py` | implementato e testato |
 | [results.md](results.md) | `results.py`, `experiments.py`: formato dei risultati e disegno (griglie comprese) | implementato e testato |
@@ -13,7 +13,7 @@ Indice e stato dei lavori. Ultimo aggiornamento: 05/12/2026.
 | [search.md](search.md) | `search.py`, `xgb.py`, `run_experiments.py`: protocollo di un turno (MLP e XGBoost), esecuzione in parallelo, pilota | implementato e testato |
 | [analysis.md](analysis.md) | `analysis.py`, `figures.py`, `paper.py`, `run_analysis.py`: controlli, confronti, ipotesi, tempi, figure | implementato e testato |
 
-Codice completo; restano pilota su Colab, congelamento ed esperimenti veri.
+Codice completo; restano gli esperimenti veri, su Colab ([decisions.md](decisions.md), 06/12).
 
 `reference/` contiene la specifica di consegna e l'estratto del paper: non si modificano.
 

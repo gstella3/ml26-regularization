@@ -2,7 +2,8 @@
 
 Everything is built from the tables of analysis.analyze() and from the saved curves.
 Figures are saved as PNG and PDF (vector, for printing). Colors: blue = ours, gray =
-paper; orange is the second series in the curves (always also told apart by labels).
+paper; orange is the second series in the curves (always also told apart by labels). In the
+effects matrix, blue/orange mean better/worse than B0 instead.
 Matplotlib's Figure is used directly, so no display is needed. Which of these files go
 on the poster is the students' choice: "poster/" holds those listed in docs/proposal.md.
 """
@@ -12,8 +13,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
+from matplotlib.patches import Rectangle
 
 from regabl import analysis as an
 from regabl import paper
@@ -184,6 +187,76 @@ def plot_effects(comp, path, group="single", datasets=None):
     if with_paper:
         handles.append(Line2D([], [], color=PAPER, marker="s", label="paper (± 2 s.e.)"))
     fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=10)
+    return _save(fig, path)
+
+
+MATRIX_CLIP = 10  # points: the color saturates beyond +-10 (the numbers are printed)
+# (group, label) of analysis.pairs(): B0+L2 (the paper's WD), B0+X, then CT - B0
+MATRIX_ROWS = (("single", "WD"), *(("single", r) for r in an.SINGLE), ("cocktail", "CT vs B0"))
+
+
+def _signed(value):
+    """+1.3, -0.4; 0.0 without a sign when it rounds to zero."""
+    text = f"{value:+.1f}"
+    return "0.0" if text in ("+0.0", "-0.0") else text
+
+
+def plot_matrix(comp, hyp, path, n_folds, datasets=None):
+    """Effect of each regularizer on B0, and of the cocktail, as a matrix (rows: B0+X and
+    CT; columns: datasets), like the paper's Table 11. Each cell: our effect, its 95%
+    interval and the paper's effect; color = our effect (blue better than B0, orange
+    worse); the five cells of H1 and H2 are framed, with their outcome."""
+    cmap = LinearSegmentedColormap.from_list("effect", [ORANGE, "white", OURS])
+    norm = TwoSlopeNorm(vmin=-MATRIX_CLIP, vcenter=0, vmax=MATRIX_CLIP)
+    outcomes = {(r["dataset"], r["comparison"]): f"{r['hypothesis']}: {r['outcome']}"
+                for _, r in hyp.iterrows()}
+    rows = comp[comp["group"].isin(["single", "cocktail"])]
+    datasets = _datasets(rows, datasets)
+    fig = Figure(figsize=(1.4 + 2.0 * len(datasets), 6.6), layout="constrained")
+    ax = fig.subplots()
+    ax.set_xlim(0, len(datasets))
+    ax.set_ylim(len(MATRIX_ROWS) + 0.25, 0)
+    ax.axis("off")
+    for j, dataset in enumerate(datasets):
+        ax.text(j + 0.5, -0.1, dataset, ha="center", va="bottom", fontsize=11, color=INK)
+    for i, (group, label) in enumerate(MATRIX_ROWS):
+        cocktail = group == "cocktail"
+        y = i + (0.25 if cocktail else 0)  # the cocktail row stands apart
+        name = "CT" if cocktail else "B0+L2" if label == "WD" else f"B0+{label}"
+        ax.text(-0.06, y + 0.5, name, ha="right", va="center", fontsize=11, color=INK)
+        for j, dataset in enumerate(datasets):
+            row = _row(rows[rows["group"] == group], dataset, label)
+            effect = paper.TABLE11_EFFECTS[dataset]["COCKTAIL" if cocktail else label]
+            comparison = "CT - B0" if cocktail else f"B0+{label} - B0"
+            tag = outcomes.get((dataset, comparison)) if an.hypothesis_of(
+                dataset, group, label) else None
+            diff = math.nan if row is None else row["diff"]
+            known = not math.isnan(diff)
+            color = cmap(norm(np.clip(diff, -MATRIX_CLIP, MATRIX_CLIP))) if known else "#f2f2f2"
+            ax.add_patch(Rectangle((j + 0.03, y + 0.04), 0.94, 0.92, facecolor=color,
+                                   edgecolor=INK if tag else "none", linewidth=1.6 if tag else 0))
+            dark = known and abs(diff) > 0.7 * MATRIX_CLIP
+            ink, muted = ("white", "white") if dark else (INK, MUTED)
+            if tag:
+                ax.text(j + 0.08, y + 0.15, tag, ha="left", va="center", fontsize=8,
+                        color=ink, fontweight="bold")
+            ax.text(j + 0.5, y + 0.4, _signed(diff) if known else "n/a", ha="center",
+                    va="center", fontsize=13, color=ink)
+            if known and not math.isnan(row["lo"]):
+                second = f"[{_signed(row['lo'])}, {_signed(row['hi'])}]"
+            else:
+                second = "no interval" if known else ""
+            if row is not None and 0 < row["n_folds"] < n_folds:
+                second += f" ({row['n_folds']}/{n_folds} folds)"
+            ax.text(j + 0.5, y + 0.63, second, ha="center", va="center", fontsize=8.5, color=ink)
+            ax.text(j + 0.5, y + 0.83, f"paper {_signed(effect)}", ha="center", va="center",
+                    fontsize=8.5, color=muted)
+    ax.plot([0, len(datasets)], [len(MATRIX_ROWS) - 1 + 0.125] * 2, color=MUTED, linewidth=0.8)
+    fig.text(0.5, 0, "Each cell: our effect vs B0 (points of balanced accuracy), its 95% "
+             "interval, the paper's effect (Table 11; its cocktail has 13 regularizers, ours 6)."
+             f"\nBlue: better than B0, orange: worse (color capped at ±{MATRIX_CLIP}). Framed: "
+             f"H1 and H2, outcome with margin ±{an.MARGIN:g}.", ha="center", va="top",
+             fontsize=9, color=MUTED)
     return _save(fig, path)
 
 
@@ -380,7 +453,9 @@ def make_all(root, out, tables, fold=1, compact_configs=None):
                                                           compact=True))):
         (poster / f"{name}.md").write_text(table_markdown(table, TABLE_NOTE))
         table.to_csv(poster / f"{name}.csv")
-    written = [plot_effects(comp, poster / "effects"),
+    written = [plot_matrix(comp, tables["hypotheses"], poster / "effects_matrix",
+                           len(tables["folds"])),
+               plot_effects(comp, extra / "effects"),  # the same effects, as intervals
                plot_cocktail(comp, poster / "cocktail_loo"),
                plot_xgb(comp, extra / "xgb"),
                plot_agreement(tables["paper_comparison"], extra / "agreement"),

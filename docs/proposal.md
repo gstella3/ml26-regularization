@@ -1,8 +1,6 @@
 # Ablation dei regolarizzatori per MLP su dati tabulari
 
-> Ultimo aggiornamento: 06/12/2026 (riferimenti). Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
->
-> I punti marcati **[DA CONFERMARE]** o **[DA COMPLETARE]** vanno chiusi prima del commit che congela ipotesi e codice di analisi.
+> Ultimo aggiornamento: 06/12/2026. Scelte fissate successivamente: [decisions.md](decisions.md), che prevale.
 
 ## Abstract
 
@@ -278,18 +276,18 @@ Il paper non misura il leave-one-out, quindi per gli esperimenti 8-13 non c'è u
 
 **Nel poster:**
 
-1. **Tabella principale.** Righe: configurazioni e riferimenti esterni; colonne: dataset. Test (media ± deviazione standard) con training e validazione accanto, e il valore della Tabella 11 dove esiste.
+1. **Tabella principale.** Righe: configurazioni e riferimenti esterni; colonne: dataset. Test (media ± deviazione standard) con training e validazione accanto, e il valore della Tabella 11 dove esiste. Sul poster anche la versione compatta (solo test e paper).
 2. **Curve di addestramento** di B1 e cocktail per phoneme e cnae-9, sul turno 1 (`fold=1`, fissato ora):
    - loss e balanced accuracy per epoca, su training e validazione, dai 4 run di selezione della combinazione vincente (seed 100-103);
    - linea = media, banda = ± deviazione standard tra seed;
    - loss di training ricalcolata senza Dropout né Mix-Up;
    - restart alle epoche 15 e 45 segnati;
    - le curve seguono i pesi correnti; il predittore finale SE/SWA compare come punto a fine curva.
-3. **Effetti dei singoli regolarizzatori, paper e noi.** Un pannello per dataset; per WD, DO, BN, SE, SWA, MU due barre: paper (± 2 e.s. della differenza) e nostra (intervallo al 95%). Evidenziati i tre effetti di H1.
+3. **Effetti dei singoli regolarizzatori e del cocktail, paper e noi:** matrice ([analysis.md](analysis.md), sezione 7).
 4. **Cocktail e leave-one-out.** Un pannello per dataset: in alto il guadagno del cocktail su B0 (paper 13, noi 6); sotto, la variazione togliendo ciascuno dei 6, con l'intervallo al 95% e la frequenza di scelta nel paper.
 5. **Procedura di validazione e iperparametri** (richiesta dalla specifica del corso): schema dei 5 turni (training, validazione, test), selezione in due fasi (seed 100, poi le 3 migliori con 101-103), retraining finale; griglie e valori scelti più spesso.
 
-**Solo nel codice consegnato:** curve degli altri due dataset; grafico di sintesi (effetto del paper contro effetto nostro, con diagonale y = x); effetti degli esperimenti 2-6 rispetto a B1.
+**Solo nel codice consegnato:** gli stessi effetti a punti; confronto con XGBoost; curve degli altri due dataset; grafico di sintesi (effetto del paper contro effetto nostro, con diagonale y = x); effetti degli esperimenti 2-6 rispetto a B1.
 
 ## Tempi
 
@@ -318,18 +316,6 @@ In media un run fa circa 1.270 passi di ottimizzazione (da 525 su credit-g a 2.7
 Non si usano tagli che tolgono la model selection a una configurazione (per esempio un leave-one-out che riusa gli iperparametri scelti per il cocktail): ogni configurazione confrontata ha la propria selezione, come nel paper. Ridurre i seed finali da 5 a 3 farebbe risparmiare solo il 4% circa e non si usa.
 
 **Deadline: lunedì 14 dicembre 2026 alle 9:00.**
-
-**Calendario proposto [DA CONFERMARE]:**
-
-| Date | Lavoro |
-| :-- | :-- |
-| 30 novembre - 3 dicembre | modello, training, regolarizzatori, grid search; codice di analisi |
-| 4 dicembre | controlli di correttezza, benchmark, pilota, eventuali tagli |
-| 5 dicembre | verifica delle definizioni, commit di congelamento |
-| 5-9 dicembre | esperimenti 1-7 (con 2b-6b), poi 8-13 |
-| 9-10 dicembre | analisi e grafici |
-| 10-12 dicembre | poster |
-| 13 dicembre | pacchetto di consegna, dichiarazione LLM, controllo finale e invio |
 
 ## Limiti e lavoro futuro
 

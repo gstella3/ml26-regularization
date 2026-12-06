@@ -20,8 +20,8 @@ etichette, figure) sono in inglese, come il poster.
 Opzioni: `--out` (default `<root>/analysis`; dentro `results/` o fuori dal repository, come
 spiegato nel [README](../README.md), sezione 2), `--datasets` e `--folds` (per analizzare solo una
 parte, per esempio il pilota), `--fold` (turno delle curve, numerato da 0; default 1, il "turno 1"
-della proposta), `--compact-configs` (righe della tabella compatta, in ordine; default `figures.COMPACT_ROWS`,
-fissate prima degli esperimenti: [decisions.md](decisions.md), 06/12),
+della proposta), `--compact-configs` (righe della tabella compatta, in ordine; default
+`figures.COMPACT_ROWS`, fissate prima degli esperimenti: [decisions.md](decisions.md), 06/12),
 `--no-figures`.
 
 Se manca un run l'analisi si ferma, stampa l'elenco dei problemi, esce con codice 1 e non scrive
@@ -129,9 +129,9 @@ Negli altri casi l'esito è `inconclusive`; con meno di 2 turni appaiati, o senz
 
 ## 7. Figure e tabelle (`figures.py`)
 
-Testi in inglese, PNG (200 dpi) e PDF (vettoriale, per la stampa). Blu = noi, grigio = paper. Ogni
-valore è un punto con il suo intervallo: nostro al 95% di Nadeau-Bengio, paper ± 2 errori
-standard della differenza.
+Testi in inglese, PNG (200 dpi) e PDF (vettoriale, per la stampa). Tranne che in `effects_matrix`:
+blu = noi, grigio = paper, e ogni valore è un punto con il suo intervallo: nostro al 95% di
+Nadeau-Bengio, paper ± 2 errori standard della differenza.
 
 In `figures/poster/` ci sono gli elementi elencati nella proposta, in `figures/extra/` gli altri.
 Quali mettere nel poster lo decidono gli studenti.
@@ -140,7 +140,8 @@ Quali mettere nel poster lo decidono gli studenti.
 | --- | --- | --- |
 | `main_table.md/.csv` | configurazioni e righe del paper; per dataset Train, Val, Test (media ± dev. standard tra turni) e Paper; `[n/N]` se solo n turni su N hanno un valore | poster |
 | `main_table_compact.md/.csv` | come sopra, solo Test e Paper; righe di `COMPACT_ROWS` (o di `--compact-configs`) | poster |
-| `effects` | un pannello per dataset: effetto di WD, DO, BN, SE, SWA, MU, noi e paper; ombreggiati i tre effetti di H1 | poster |
+| `effects_matrix` | effetti su B0, come differenza, per le stesse coppie regolarizzatore × dataset della Tabella 11 (righe B0+L2 … B0+MU e CT): per cella effetto nostro, intervallo al 95% ed effetto del paper; colore arancione (peggio di B0) o blu (meglio); incorniciate H1 e H2 con l'esito | poster |
+| `effects` | gli stessi effetti come punti con intervallo, un pannello per dataset; ombreggiati i tre effetti di H1 | extra |
 | `cocktail_loo` | sopra il guadagno del cocktail su B0 (paper 13, noi 6); sotto la variazione togliendo ogni componente, con la frequenza di scelta nel paper | poster |
 | `curves_<dataset>` | loss e balanced accuracy per epoca delle vincenti di B1 e CT: media ± dev. standard sui 4 seed di selezione (banda limitata ai valori possibili), restart alle epoche 15 e 45, punto del predittore finale | poster: phoneme, cnae-9; extra: gli altri |
 | `xgb` | CT − XGB e B1 − XGB sugli stessi turni; accanto a CT − XGB, in grigio, MLP + cocktail − XGBoost della Tabella 2 (solo riferimento qualitativo: una split, 13 regolarizzatori) | extra |

@@ -76,13 +76,14 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 06/12 | Tutta la cartella `results/` è esclusa da Git (prima solo `raw/`, `curves/`, `pilot/` e `DATA_KIND`); le cartelle `--out` di esperimenti e analisi vanno dentro `results/` o fuori dal repository. Precisa la voce del 05/12 sui file non tracciati | l'analisi scrive per default in `results/analysis/`, che non era esclusa: un suo file non tracciato rende il codice `-dirty` e gli esperimenti veri non ripartono (revisione del codice del 06/12, riprodotto in una copia del repository) |
 | 06/12 | Esperimenti veri tutti su Colab (runtime CPU), come nella proposta; prima, pilota su Colab con `--fake` (`PILOT = True` nel notebook, stesso comando misurato sul Mac) | scelta degli studenti (proposta alternativa di Claude: tutto sul Mac). XGBoost e PyTorch insieme su Linux non sono provati ([search.md](search.md), sezione 8) e il tempo su Colab non è misurato: il pilota controlla entrambi |
 | 06/12 | Righe della tabella compatta del poster: B0, B1, B0+L2, B0+DO, B0+BN, B0+SE, B0+SWA, B0+MU, CT, XGB e le tre righe del paper (`figures.COMPACT_ROWS`, default di `--compact-configs`) | scelte dagli studenti prima degli esperimenti: baseline, ogni regolarizzatore su B0 come nella Tabella 11 del paper, cocktail e XGBoost; la tabella completa resta nei file consegnati |
-| 06/12 | Riferimenti della proposta completati (autori, sede, volume, pagine, anno, collegamento), controllati sulle fonti ufficiali; le pagine dell'articolo su SWA (UAI 2018) restano da verificare | la specifica chiede la bibliografia completa (sezione 9); dblp blocca l'accesso automatico e gli atti di UAI 2018 non hanno DOI |
+| 06/12 | Sul poster la matrice degli effetti (`effects_matrix`, [analysis.md](analysis.md) sezione 7) al posto della figura a punti, che passa negli extra | scelta degli studenti prima degli esperimenti: nella figura a punti le barre del paper su credit-g (± 10) schiacciano le nostre |
+| 06/12 | Riferimenti della proposta completati (autori, sede, volume, pagine, anno, collegamento), controllati sulle fonti ufficiali; le pagine dell'articolo su SWA (UAI 2018) restano da verificare | la specifica chiede la bibliografia completa (sezione 9); fonti in `proposal.md`, "Riferimenti" |
+| 06/12 | Niente pilota su Colab (sostituisce "prima, pilota su Colab" nella voce del 06/12 sugli esperimenti): il primo run è quello vero, credit-g turni 0 e 1, che controlla XGBoost e PyTorch insieme su Linux e misura il tempo | scelta degli studenti: il pilota su dati casuali è già stato fatto sul Mac |
 
-## Da confermare insieme (prima di congelare)
+## Da confermare insieme
 
 | Punto | Proposta attuale |
 | --- | --- |
-| Calendario | nuova proposta in `proposal.md`, sezione "Tempi" |
 | Divisione del lavoro | Persona 1: dati, analisi, grafici. Persona 2: modello, regolarizzatori, grid search |
 
 ## Uso di LLM
@@ -196,23 +197,24 @@ Claude (Anthropic) è stato usato per:
   e `figures.py` (31 presi; uno coperto poi da un controllo nuovo, l'altro non cambia il
   comportamento; script fuori dal repository).
 - revisione del codice dopo la fase 5 (06/12, `/ultrareview` chiesta dagli studenti):
-  verifica dei 4 punti trovati. Un problema vero: `results/analysis/` non era esclusa da Git e
-  bloccava gli esperimenti veri (riprodotto in una copia del repository). Tre punti minori,
+  verifica dei 4 punti trovati. Un problema vero (voce del 06/12 su `results/`). Tre punti minori,
   lasciati come sono: le curve calcolate per tutte le configurazioni ma salvate solo per B1 e CT
   (circa +8-18% di tempo per addestramento su `fake_fold`, risultati identici bit per bit con
   le curve spente; script fuori dal repository), `same_training` che ripete
   `search.training_regs`, `_check_params` che ripete `_DECAY_RULES`. Correzione chiesta
   dagli studenti solo per il primo: `.gitignore`, README, `analysis.md`.
-- punti aperti prima del congelamento (06/12): elenco in chat, domande agli studenti e
-  trascrizione delle loro scelte (esperimenti su Colab, righe della tabella compatta; calendario
-  e divisione del lavoro lasciati da parte dagli studenti). `COMPACT_ROWS` in `figures.py` con il
-  suo test; opzione `PILOT` e tempo trascorso nel notebook Colab, con il commento su `COMMIT` vuoto
-  (l'ultimo di `main`, che non ha il codice delle fasi 2-5); riferimenti completati dopo il
-  controllo su NeurIPS, JMLR, PMLR, Crossref, arXiv e sito di ICLR.
+- punti aperti prima degli esperimenti (06/12): elenco in chat, domande agli studenti e
+  trascrizione delle loro scelte (esperimenti su Colab, righe della tabella compatta; divisione
+  del lavoro lasciata da parte dagli studenti). `COMPACT_ROWS` in `figures.py` con il suo test;
+  opzione `PILOT`, tempo trascorso e commento su `COMMIT` vuoto nel notebook Colab; riferimenti
+  completati.
 - spiegazioni in chat (06/12), senza modifiche al codice: struttura del codice e pilota; figure
   del pilota (analisi rifatta fuori dal repository); come il paper presenta i risultati, con le
   sue figure mostrate dal sito ar5iv; anteprima di figure "in stile paper" con numeri inventati
   (script fuori dal repository, stile non ancora scelto dagli studenti); primo run su Colab,
   CPU o GPU, processi in parallelo e tempi stimati dalle misure sul Mac (su Colab non misurati).
+- stile delle figure (06/12): confronto in chat; dopo la scelta degli studenti, `plot_matrix`
+  in `figures.py` con i test. Poi revisione dei documenti modificati il 06/12 (`/code-review`) e
+  correzioni chieste dagli studenti.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.
