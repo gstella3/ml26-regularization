@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "regabl"
 version = "0.1.0"
-dependencies = ["torch", "numpy", "pandas", "scikit-learn", "openml", "xgboost", "pyyaml", "matplotlib", "pytest"]
+dependencies = ["torch", "numpy", "pandas", "scikit-learn", "openml", "xgboost", "pyyaml", "matplotlib", "scipy", "pytest"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

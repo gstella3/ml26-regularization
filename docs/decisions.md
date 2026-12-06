@@ -66,6 +66,13 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 05/12 | Righe di XGBoost nello stesso formato dell'MLP, configurazione `XGB`, in `raw/<dataset>/XGB/`, con la versione di XGBoost; stessa cartella e stesso commit dei run dell'MLP. In ogni compito (dataset, turno) XGBoost gira prima dell'MLP; `--models` ne sceglie uno. Precisa "risultati in un file separato" della proposta | `load_all` restituisce entrambi: l'analisi appaia MLP e XGBoost per turno |
 | 05/12 | Sul Mac: il pacchetto carica XGBoost prima di PyTorch, `xgb.py` si rifiuta di partire se PyTorch è stato caricato prima, e XGBoost si addestra solo con PyTorch su un thread (anche nei test, `tests/conftest.py`) | XGBoost e PyTorch usano due librerie OpenMP diverse: con PyTorch caricato prima XGBoost va in segmentation fault, con PyTorch su più thread la prima operazione parallela dopo XGBoost si blocca (torch 2.15.0, xgboost 3.4.1). Con il nuovo ordine i risultati dell'MLP non cambiano ([search.md](search.md), sezione 8). Su Linux (Colab) non provato |
 | 05/12 | Senza XGBoost (sul Mac: senza `libomp`) il pacchetto si importa lo stesso e solo `xgb.py` fallisce; l'ordine PyTorch/XGBoost si controlla sulle posizioni in `sys.modules`; i parametri di campionamento e regolarizzazione di XGBoost sono scritti in `FIXED` con i valori di default, controllati da un test. Precisa le due voci qui sopra | code review della fase 4: prima ogni `import regabl` richiedeva XGBoost, il controllo non vedeva `import torch, xgboost` prima di `regabl`, e i default nel file YAML erano scritti a mano |
+| 05/12 | L'analisi sceglie la vincente con la regola dei run (`search.select_winner`, `xgb.select_winner`); `selection.py` è tolto. Si ferma solo se un run manca o è incoerente; run divergenti e turni senza vincente si contano. Sostituisce le voci del 03/12 su `selection.py` e sull'analisi che si ferma | una sola regola: l'analisi usa le vincenti dei run finali; i casi previsti dalle voci del 04/12 e del 05/12 sui run divergenti non fermano l'analisi |
+| 05/12 | Un confronto usa solo i turni in cui entrambe le configurazioni hanno un valore di test; con meno di 2 turni appaiati non c'è intervallo e l'esito è "not evaluable" | regola che mancava per i turni senza vincente o senza test; decisa prima dei risultati (piano della fase 5, approvato dagli studenti) |
+| 05/12 | Verdetto (margine ±1) solo nei 5 confronti di H1 e H2, anche nei file e nelle figure: niente verdetto negli altri confronti, niente banda ±1 nella figura del leave-one-out | applica la voce del 04/12 "verdetto solo per H1 e H2" |
+| 05/12 | Bordo della griglia contato solo per i parametri con almeno 3 valori nella griglia della configurazione (MLP: `lr`, `weight_decay`; XGBoost: `learning_rate`, `max_depth`); per gli altri solo la frequenza dei valori scelti | con 2 valori ogni scelta sta al bordo |
+| 05/12 | Tempo di un addestramento: media sui run di ricerca (seed 100); un addestramento condiviso (righe con `seconds` 0) prende la durata della riga che ce l'ha; il totale conta ogni addestramento una volta. Il costo in più di SE e SWA non si misura a parte | il retraining finale usa più dati; SE e SWA condividono l'addestramento della configurazione senza di loro |
+| 05/12 | Tempi confrontabili solo tra run della stessa macchina: `times_total.csv` riporta le versioni di PyTorch e XGBoost e l'analisi avvisa se sono più di una | le righe non registrano la macchina; le configurazioni di uno stesso turno girano nello stesso processo |
+| 05/12 | Output aggiunti all'analisi: tempi di calcolo, figura `xgb` (con MLP + cocktail − XGBoost della Tabella 2 in grigio), tabella dei verdetti, tabella compatta (righe scelte dagli studenti con `--compact-configs`), frequenze dei valori scelti, bordo della griglia, run divergenti. Nei file i valori sono in inglese; nelle curve la banda è limitata ai valori possibili (loss ≥ 0, accuratezza ≤ 1) | chiesti dagli studenti perché i risultati coprano tutto il lavoro, efficienza compresa (la specifica la chiede nella discussione) |
 
 ## Da confermare insieme (prima di congelare)
 
@@ -170,5 +177,19 @@ Claude (Anthropic) è stato usato per:
   `docs/README.md`, `proposal.md`, questo registro, dove le voci del 03/12 sono rimaste prima
   di quelle del 04/12); nota in `analysis.md` che le sue regole sono da aggiornare (fase 5).
   Gli altri rami non sono stati modificati.
+- domanda sul poster (05/12, in chat): Claude non ha proposto impaginazione né testi, perché
+  la specifica vuole il poster fatto interamente dagli studenti; ha solo confrontato la lista
+  dei contenuti obbligatori della specifica con le figure e le tabelle prodotte dal codice, e
+  ha elencato quale risultato del codice copre ciascuna parte del lavoro (la scelta di cosa
+  mettere nel poster resta degli studenti).
+- fase 5 del codice (05/12), piano approvato dagli studenti prima di iniziare, con le scelte su
+  turni appaiati, verdetti, bordo della griglia e tempi, e gli output aggiunti su loro richiesta:
+  `analysis.py` riscritto con le regole del 04-05/12, `figures.py` e `run_analysis.py`
+  aggiornati, `selection.py` tolto, test riscritti su risultati finti scritti dal protocollo vero
+  (`tests/fake_results.py`), `docs/analysis.md` riscritto, README; ricontrollo di `paper.py`
+  sull'estratto del paper; prova sul pilota e sui risultati finti dell'intero disegno, con le
+  figure guardate una per una; prova dei test con 33 errori introdotti apposta in `analysis.py`
+  e `figures.py` (31 presi; uno coperto poi da un controllo nuovo, l'altro non cambia il
+  comportamento; script fuori dal repository).
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

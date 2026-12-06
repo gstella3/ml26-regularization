@@ -200,11 +200,8 @@ ammesso solo per il pilota).
   differire di poco. Il dispositivo è scritto in ogni riga.
 - Il controllo del commit per cartella vale per i risultati veri; nel pilota (`--fake`) un run
   già salvato non si rifà anche se il codice è cambiato.
-- Il ramo `feature/analysis` (`selection.py`) ha una regola di scelta propria, diversa da
-  `select_winner`: media solo sui seed non divergenti, una vincente sempre, spareggio
-  sull'ordine delle stringhe. Al merge l'analisi deve usare `search.select_winner` sulle righe
-  di `results.load_selection_rows` (una sola regola) e accettare i turni senza vincente e i run
-  finali divergenti previsti da [decisions.md](decisions.md).
+- L'analisi usa la stessa regola di scelta (`select_winner`), dalla fase 5
+  ([analysis.md](analysis.md)).
 
 ## 8. XGBoost (`xgb.py`)
 

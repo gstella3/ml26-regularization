@@ -1,40 +1,57 @@
-"""Run the whole analysis and write the tables to <out> (default results/analysis).
+"""Run the whole analysis and write tables and figures to <out> (default <root>/analysis).
 
-Stops with a list of problems if runs are missing or inconsistent.
+Stops with the list of problems if a run that should exist is missing or inconsistent;
+diverged runs and folds without a winner are counted and reported (docs/analysis.md).
+--datasets and --folds restrict the analysis, for example to the pilot.
 """
 import argparse
+import sys
 from pathlib import Path
 
+import regabl  # noqa: F401  (before torch: src/regabl/__init__.py)
 from regabl import analysis as an
 from regabl import figures
-from regabl import results as res
+from regabl.data import DATASETS, N_FOLDS
+
+# name of the CSV file -> table of analysis.analyze()
+CSV_TABLES = ("results", "winners", "summary", "comparisons", "hypotheses",
+              "paper_comparison", "chosen_values", "grid_boundary", "divergence",
+              "times_per_training", "times_total")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default="results", help="folder with raw/ and curves/")
     parser.add_argument("--out", default=None, help="default: <root>/analysis")
-    parser.add_argument("--fold", type=int, default=1, help="fold for the learning curves")
+    parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
+    parser.add_argument("--folds", nargs="+", type=int, choices=range(N_FOLDS),
+                        default=list(range(N_FOLDS)))
+    parser.add_argument("--fold", type=int, default=1,
+                        help="fold of the learning curves (0-based; default 1)")
+    parser.add_argument("--compact-configs", nargs="+", default=None,
+                        help="rows of the compact table, in order (default: all)")
     parser.add_argument("--no-figures", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     out = Path(args.out or Path(args.root) / "analysis")
-    out.mkdir(parents=True, exist_ok=True)
 
-    for warning in an.require_complete(args.root):
+    try:
+        tables = an.analyze(args.root, args.datasets, args.folds)
+    except ValueError as error:
+        print(f"analysis stopped: {error}", file=sys.stderr)
+        return 1
+    for warning in tables["warnings"]:
         print("WARNING:", warning)
-    table = res.load_all(args.root)
-    wins = an.winners(args.root)
-    comp = an.compare_all(table)
-    table.to_csv(out / "results.csv", index=False)
-    wins.to_csv(out / "winners.csv", index=False)
-    an.summarize(table, wins).to_csv(out / "summary.csv", index=False)
-    comp.to_csv(out / "comparisons.csv", index=False)
-    an.paper_comparison(comp).to_csv(out / "paper_comparison.csv", index=False)
-    (out / "hypotheses.md").write_text(an.format_hypotheses(an.hypotheses(comp)))
+    out.mkdir(parents=True, exist_ok=True)
+    for name in CSV_TABLES:
+        tables[name].drop(columns="params", errors="ignore").to_csv(out / f"{name}.csv",
+                                                                    index=False)
+    (out / "hypotheses.md").write_text(an.format_hypotheses(tables["hypotheses"]))
     if not args.no_figures:
-        figures.make_all(args.root, out / "figures", fold=args.fold)
+        figures.make_all(args.root, out / "figures", tables, fold=args.fold,
+                         compact_configs=args.compact_configs)
     print(f"written to {out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

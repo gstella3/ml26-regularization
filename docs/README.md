@@ -11,10 +11,9 @@ Indice e stato dei lavori. Ultimo aggiornamento: 05/12/2026.
 | [model.md](model.md) | `model.py`, `train.py`: rete, un addestramento, curve, tempi | implementato e testato |
 | [regularizers.md](regularizers.md) | regolarizzatori e predittori (SE, SWA) | implementato e testato |
 | [search.md](search.md) | `search.py`, `xgb.py`, `run_experiments.py`: protocollo di un turno (MLP e XGBoost), esecuzione in parallelo, pilota | implementato e testato |
-| [analysis.md](analysis.md) | `selection.py`, `paper.py`, `analysis.py`, `figures.py`, `run_analysis.py`: confronti, ipotesi, figure | scritto il 03/12 (test passati anche sul Mac il 05/12); regole da aggiornare alle decisioni del 04-05/12 (fase 5) |
+| [analysis.md](analysis.md) | `analysis.py`, `figures.py`, `paper.py`, `run_analysis.py`: controlli, confronti, ipotesi, tempi, figure | implementato e testato |
 
-Da fare nella fase 5: aggiornare l'analisi alle decisioni del 04-05/12 e usare per la
-scelta della vincente la regola di `search.py` ([search.md](search.md), sezione 7).
+Codice completo; restano pilota su Colab, congelamento ed esperimenti veri.
 
 `reference/` contiene la specifica di consegna e l'estratto del paper: non si modificano.
 

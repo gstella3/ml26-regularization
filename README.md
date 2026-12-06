@@ -22,9 +22,8 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     │   ├── search.py                 protocollo di un turno: ricerca, scelta, stima finale
     │   ├── xgb.py                    XGBoost con lo stesso protocollo (riferimento)
     │   ├── hyperparameters.py        contenuto di hyperparameters-setting.yaml
-    │   ├── selection.py              scelta della vincente nell'analisi (da sostituire con search, fase 5)
-    │   ├── analysis.py               confronti, intervalli, ipotesi
-    │   ├── figures.py                tabella principale e grafici
+    │   ├── analysis.py               controlli, confronti, intervalli, ipotesi, tempi
+    │   ├── figures.py                tabelle e figure
     │   ├── paper.py                  numeri del paper (Tabelle 2 e 11, Figure 3 e 6)
     │   └── demo.py                   demo iniziale (non più usata)
     ├── scripts/
@@ -32,7 +31,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     │   ├── check_model.py            controlli una tantum su digits e dati casuali
     │   ├── write_hyperparameters.py  riscrive hyperparameters-setting.yaml
     │   ├── run_experiments.py        unico punto di ingresso per i run
-    │   └── run_analysis.py           tabelle e confronti dai risultati
+    │   └── run_analysis.py           analisi completa: tabelle, ipotesi, figure
     ├── splits/                       assegnazione degli esempi alle 5 parti (in Git)
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
@@ -41,8 +40,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     └── results/                      risultati (results/raw/ non va in Git)
 
 Rete, training e regolarizzatori: [docs/model.md](docs/model.md) e
-[docs/regularizers.md](docs/regularizers.md); analisi: [docs/analysis.md](docs/analysis.md)
-(scritta il 03/12, da aggiornare alle regole del 04-05/12 nella fase 5).
+[docs/regularizers.md](docs/regularizers.md); analisi: [docs/analysis.md](docs/analysis.md).
 
 Regole:
 
@@ -108,6 +106,11 @@ I run già salvati vengono saltati: dopo un'interruzione (anche Ctrl-C, che ferm
 processi) basta rilanciare lo stesso comando. Una cartella di risultati veri accetta **un solo
 commit**: se il codice è cambiato lo script si ferma, e per i nuovi run serve un'altra cartella
 `--out`. Anche un file non aggiunto a Git conta come modifica non salvata.
+
+Analisi (si ferma se manca un run; file scritti e opzioni in [docs/analysis.md](docs/analysis.md)):
+
+    python scripts/run_analysis.py --root results/pilot --datasets credit-g --folds 0   # pilota
+    python scripts/run_analysis.py --root results                                     # tutto
 
 In VS Code: `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv`.
 
