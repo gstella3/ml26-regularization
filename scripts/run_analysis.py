@@ -2,7 +2,9 @@
 
 Stops with the list of problems if a run that should exist is missing or inconsistent;
 diverged runs and folds without a winner are counted and reported (docs/analysis.md).
---datasets and --folds restrict the analysis, for example to the pilot.
+--datasets and --folds restrict the analysis, for example to the pilot; the learning
+curves are the mean over the analysed folds. The curves of every configuration come from
+<root>/retrained (scripts/retrain_curves.py), if present.
 """
 import argparse
 import sys
@@ -10,7 +12,7 @@ from pathlib import Path
 
 import regabl  # noqa: F401  (before torch: src/regabl/__init__.py)
 from regabl import analysis as an
-from regabl import figures
+from regabl import figures, retrain
 from regabl.data import DATASETS, N_FOLDS
 
 # name of the CSV file -> table of analysis.analyze()
@@ -26,11 +28,12 @@ def main(argv=None):
     parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
     parser.add_argument("--folds", nargs="+", type=int, choices=range(N_FOLDS),
                         default=list(range(N_FOLDS)))
-    parser.add_argument("--fold", type=int, default=1,
-                        help="fold of the learning curves (0-based; default 1)")
     parser.add_argument("--compact-configs", nargs="+", default=None,
                         help="rows of the compact table, in order "
                              "(default: figures.COMPACT_ROWS, fixed before the experiments)")
+    parser.add_argument("--curves-all", default=None,
+                        help=f"retrained curves of every configuration "
+                             f"(default: <root>/{retrain.FOLDER})")
     parser.add_argument("--no-figures", action="store_true")
     args = parser.parse_args(argv)
     out = Path(args.out or Path(args.root) / "analysis")
@@ -48,8 +51,9 @@ def main(argv=None):
                                                                     index=False)
     (out / "hypotheses.md").write_text(an.format_hypotheses(tables["hypotheses"]))
     if not args.no_figures:
-        figures.make_all(args.root, out / "figures", tables, fold=args.fold,
-                         compact_configs=args.compact_configs)
+        curves_all = Path(args.curves_all or Path(args.root) / retrain.FOLDER)
+        figures.make_all(args.root, out / "figures", tables,
+                         compact_configs=args.compact_configs, curves_all=curves_all)
     print(f"written to {out}")
     return 0
 

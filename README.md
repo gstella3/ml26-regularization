@@ -24,6 +24,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     │   ├── hyperparameters.py        contenuto di hyperparameters-setting.yaml
     │   ├── analysis.py               controlli, confronti, intervalli, ipotesi, tempi
     │   ├── figures.py                tabelle e figure
+    │   ├── retrain.py                curve di tutte le configurazioni, riaddestrando le vincenti
     │   ├── paper.py                  numeri del paper (Tabelle 2 e 11, Figure 3 e 6)
     │   └── demo.py                   demo iniziale (non più usata)
     ├── scripts/
@@ -31,11 +32,13 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     │   ├── check_model.py            controlli una tantum su digits e dati casuali
     │   ├── write_hyperparameters.py  riscrive hyperparameters-setting.yaml
     │   ├── run_experiments.py        unico punto di ingresso per i run
+    │   ├── retrain_curves.py         curve di tutte le configurazioni (prima dell'analisi)
     │   └── run_analysis.py           analisi completa: tabelle, ipotesi, figure
     ├── splits/                       assegnazione degli esempi alle 5 parti (in Git)
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
-    │   └── colab_runner.ipynb        solo per avviare i run su Colab
+    │   ├── colab_runner.ipynb        solo per avviare i run su Colab
+    │   └── mac_runner.ipynb          run sul Mac, curve e analisi dei 4 dataset in results/real
     ├── tests/                        test con pytest
     └── results/                      risultati e analisi (tutta la cartella è fuori da Git)
 
@@ -112,7 +115,11 @@ ignora, o fuori dal repository.
 Analisi (si ferma se manca un run; file scritti e opzioni in [docs/analysis.md](docs/analysis.md)):
 
     python scripts/run_analysis.py --root results/pilot --datasets credit-g --folds 0   # pilota
-    python scripts/run_analysis.py --root results                                     # tutto
+    python scripts/retrain_curves.py --root results/real --jobs 4                     # curve di tutte
+    python scripts/run_analysis.py --root results/real                                # tutto
+
+I risultati veri dei 4 dataset stanno in `results/real` (run, curve riaddestrate, analisi): vedi
+`notebooks/mac_runner.ipynb`.
 
 In VS Code: `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv`.
 

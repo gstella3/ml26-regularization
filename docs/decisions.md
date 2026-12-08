@@ -1,6 +1,6 @@
 # Registro delle decisioni
 
-Scelte del progetto e uso di LLM. Ultimo aggiornamento: 06/12/2026.
+Scelte del progetto e uso di LLM. Ultimo aggiornamento: 08/12/2026.
 
 Per ogni scelta: data, cosa, perché. Non cancellare le voci superate: aggiungerne una nuova.
 In caso di conflitto con `proposal.md` vale questo registro.
@@ -80,12 +80,20 @@ In caso di conflitto con `proposal.md` vale questo registro.
 | 06/12 | Riferimenti della proposta completati (autori, sede, volume, pagine, anno, collegamento), controllati sulle fonti ufficiali; le pagine dell'articolo su SWA (UAI 2018) restano da verificare | la specifica chiede la bibliografia completa (sezione 9); fonti in `proposal.md`, "Riferimenti" |
 | 06/12 | Niente pilota su Colab (sostituisce "prima, pilota su Colab" nella voce del 06/12 sugli esperimenti): il primo run è quello vero, credit-g turni 0 e 1, che controlla XGBoost e PyTorch insieme su Linux e misura il tempo | scelta degli studenti: il pilota su dati casuali è già stato fatto sul Mac |
 | 06/12 | Risultati di tutti e due in una cartella di Drive condivisa (`ml26_results`), dataset diversi per ognuno; il notebook (in inglese) non chiede niente: commit dei run già nella cartella (`DATA_KIND`), altrimenti l'ultimo di `feature/proposal`; una cella per persona (phoneme; credit-g, mfeat-factors, cnae-9); niente pilota né cartella locale di riserva. Sostituisce `COMMIT` da fissare a mano (voce del 05/12) | scelta degli studenti: ogni dataset ha i suoi file, quindi due persone non scrivono mai lo stesso file; il commit preso dalla cartella è lo stesso per tutti |
+| 07/12 | credit-g, mfeat-factors e cnae-9 eseguiti sul Mac (M2, 4 processi, `mac_runner.ipynb`), stesso commit 2445aa7, risultati in `results/mac`; phoneme resta su Colab. I run di Colab su questi 3 dataset non si usano. Precisa la voce del 06/12 sugli esperimenti tutti su Colab | scelta degli studenti: su Colab l'MLP era 10-13 volte più lento che sul Mac (tempi ricavati dai file su Drive). Ogni dataset resta su una sola macchina; i tempi di phoneme non si confrontano con quelli degli altri dataset (voce del 05/12 sui tempi) |
+| 08/12 | Tutti i risultati veri in una sola cartella, `results/real`, indicata in `mac_runner.ipynb` (`OUT`, ora con i 4 dataset): run, log, curve riaddestrate, analisi. phoneme copiato da `phoneme_results.zip` della cartella di Drive (stesso commit 2445aa7, run completi, nessuna divergenza); nei turni 0 e 1 di phoneme le righe vengono da due build di PyTorch (2.15.0+cpu e +cu132), sempre su CPU. Sostituisce `results/mac` della voce del 07/12 | chiesto dagli studenti: una cartella sola, scritta nel codice, perché tutto sia riproducibile; le cartelle fatte a mano fuori dal codice sono state tolte |
+| 08/12 | Curve di tutte le configurazioni ottenute riaddestrando i 4 run di selezione delle vincenti (`retrain.py`, `scripts/retrain_curves.py`, [analysis.md](analysis.md) sezione 9), con il confronto con i run salvati in `retrain_check.csv`: identici per i 3 dataset eseguiti sul Mac; per phoneme (eseguito su Colab) non sono gli stessi run (validazione fino a 3 punti di differenza) e la figura lo dichiara. Sostituisce "se tenerle non è ancora deciso" (uso di LLM del 07/12) | chieste dagli studenti; i run salvano solo le curve di B1 e CT |
+| 08/12 | In `figures/extra/` tre figure al posto di sei: `overview` (tutti i confronti), `scores` (tutti i punteggi di test), curve di tutte le configurazioni (una figura per dataset, più un PDF con tutti i turni). `effects`, `xgb`, `agreement`, `effects_vs_B1` restano in `figures.py` ma non vengono scritte. Precisa la voce del 05/12 sugli output aggiunti. Poster invariato | chiesto dagli studenti ("comprimere le figure e far vedere tutto"); la forma è una proposta di Claude, da confermare insieme |
+| 08/12 | Tutte le tabelle e figure dell'analisi in una sola cartella, `analysis/figures/`, senza `poster/` ed `extra/`; le curve di B1 e CT per tutti e 4 i dataset. Sostituisce le due cartelle delle voci precedenti | chiesto dagli studenti: una cartella sola; quali figure vanno nel poster lo decidono loro |
+| 08/12 | Curve di apprendimento (`curves_<dataset>`, `curves_all_<dataset>`) come media sui 5 turni: per epoca media ± dev. standard dei 4 run di selezione delle vincenti di ogni turno (20 run; in ogni turno la vincente può avere iperparametri diversi); un turno senza vincente è escluso e il titolo lo dice. Turno per turno in `curves_all_folds.pdf`. Sostituisce il turno 1 (`fold=1`) della proposta (sezione "Poster", curve di addestramento) e l'opzione `--fold` di `run_analysis.py` | scelta degli studenti dopo aver visto le curve del turno 1: usa tutti i run invece di uno solo dei 5 turni, come le curve medie sui fold della cross-validation (per esempio `learning_curve` di scikit-learn). Le curve non entrano in nessun numero né verdetto |
 
 ## Da confermare insieme
 
 | Punto | Proposta attuale |
 | --- | --- |
 | Divisione del lavoro | Persona 1: dati, analisi, grafici. Persona 2: modello, regolarizzatori, grid search |
+| Figure dell'analisi | `overview`, `scores` e curve di tutte le configurazioni accanto a quelle della proposta (voci del 08/12); le quattro figure tolte si possono riattivare in `make_all` |
+| Curve di apprendimento | per ora (scelta degli studenti dell'08/12): curve di B1 e CT, media sui 5 turni (voce del 08/12); per gli altri regolarizzatori i confronti (`overview`, `scores`); niente figura del gap tra training e test |
 
 ## Uso di LLM
 
@@ -219,5 +227,32 @@ Claude (Anthropic) è stato usato per:
   correzioni chieste dagli studenti.
 - notebook per la cartella condivisa e commenti del codice senza italiano né date (06/12),
   chiesti dagli studenti.
+- stato dei run letto da Drive, tempi su Colab ricavati dai file, e `mac_runner.ipynb` (07/12),
+  chiesto dagli studenti ed eseguito da loro; controllo dei run del Mac (righe complete,
+  divergenze, curve; solo metriche di validazione, script fuori dal repository); ultima cella
+  del notebook cambiata su richiesta: disegna le curve in locale invece di copiare su Drive,
+  eseguita da Claude. Analisi completa (`run_analysis.py`) sui 3 dataset del Mac, chiesta dagli
+  studenti ed eseguita da Claude, in `results/mac/analysis`; phoneme non ancora incluso.
+  Curve di tutte le configurazioni, chieste dagli studenti: riaddestrati i 4 run di selezione
+  delle vincenti (codice al commit 2445aa7, script fuori dal repository), identici ai run
+  salvati; curve e figure in `results/mac_curves_all`. Se tenerle non è ancora deciso.
+- risultati di phoneme e cartella unica (08/12), chiesti dagli studenti: `phoneme_results.zip`
+  scaricato dalla cartella di Drive e controllato (righe complete, divergenze, versioni; solo
+  metriche di validazione, script fuori dal repository); `retrain.py`,
+  `scripts/retrain_curves.py` e `tests/test_retrain.py`; `plot_overview`, `plot_scores` e curve di
+  tutte le configurazioni in `figures.py`, opzione `--curves-all` in `run_analysis.py`, test
+  aggiornati; `mac_runner.ipynb` con phoneme, `results/real` e la cella di analisi (non eseguito);
+  risultati spostati in `results/real` e cartelle fatte a mano (`results/mac`, `mac_curves_all`,
+  `mac_figures`, `all`, `colab_phoneme`) spostate nel Cestino; curve riaddestrate e analisi
+  eseguite da Claude con gli script del repository; documenti (README, `analysis.md`,
+  `docs/README.md`). Prime figure compatte provate prima con script fuori dal repository.
+  Analisi dei risultati dei 4 dataset in chat (verdetti, confronti esplorativi, limiti, come
+  leggerli); figure in una sola cartella, chiesta dagli studenti; le conclusioni da riportare
+  restano degli studenti. Controllo di riproducibilità chiesto dagli studenti: curve riaddestrate
+  e analisi rifatte da zero, con gli script del repository, partendo solo da run, curve e
+  `DATA_KIND` copiati in una cartella temporanea; tutti i 441 file identici a `results/real`
+  (nei PDF esclusa la data di creazione; script di confronto fuori dal repository). Spiegazione in
+  chat di turni, curve e media sui turni, con ricerca in letteratura; curve medie sui 5 turni in
+  `figures.py` con i test, chieste dagli studenti, e analisi rigenerata.
 
 Aggiornare l'elenco a ogni nuovo uso, indicando cosa è stato rivisto dagli studenti.

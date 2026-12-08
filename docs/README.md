@@ -1,6 +1,6 @@
 # Documentazione tecnica
 
-Indice e stato dei lavori. Ultimo aggiornamento: 06/12/2026.
+Indice e stato dei lavori. Ultimo aggiornamento: 08/12/2026.
 
 | Documento | Contenuto | Stato |
 | --- | --- | --- |
@@ -11,9 +11,9 @@ Indice e stato dei lavori. Ultimo aggiornamento: 06/12/2026.
 | [model.md](model.md) | `model.py`, `train.py`: rete, un addestramento, curve, tempi | implementato e testato |
 | [regularizers.md](regularizers.md) | regolarizzatori e predittori (SE, SWA) | implementato e testato |
 | [search.md](search.md) | `search.py`, `xgb.py`, `run_experiments.py`: protocollo di un turno (MLP e XGBoost), esecuzione in parallelo, pilota | implementato e testato |
-| [analysis.md](analysis.md) | `analysis.py`, `figures.py`, `paper.py`, `run_analysis.py`: controlli, confronti, ipotesi, tempi, figure | implementato e testato |
+| [analysis.md](analysis.md) | `analysis.py`, `figures.py`, `paper.py`, `retrain.py`, `run_analysis.py`, `retrain_curves.py`: controlli, confronti, ipotesi, tempi, figure, curve di tutte le configurazioni | implementato e testato |
 
-Codice completo; restano gli esperimenti veri, su Colab ([decisions.md](decisions.md), 06/12).
+Esperimenti completi sui 4 dataset, risultati e analisi in `results/real` ([decisions.md](decisions.md), 08/12).
 
 `reference/` contiene la specifica di consegna e l'estratto del paper: non si modificano.
 
