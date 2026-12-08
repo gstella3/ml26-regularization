@@ -71,7 +71,7 @@ def retrain_fold(root, out, dataset, fold, *, load=load_fold, train=tr.train_run
     if chosen and all(path.exists() for path in paths.values()):
         check.skipped = True
         return check
-    data = load(dataset, fold, final=False)
+    data = {}  # numeric transformation -> data of the fold, loaded when first needed
     cache, written = {}, []
     for config, (params, rows) in chosen.items():
         saved = {(r["seed"], search.frozen(r["params"])): r for r in rows}
@@ -79,7 +79,10 @@ def retrain_fold(root, out, dataset, fold, *, load=load_fold, train=tr.train_run
         for seed in SEEDS:
             key = (regs, search.frozen(params), seed)
             if key not in cache:  # configurations that share a training share the run
-                cache[key] = train(data, regs, params, seed,
+                if params["numeric"] not in data:
+                    data[params["numeric"]] = load(dataset, fold, final=False,
+                                                   numeric=params["numeric"])
+                cache[key] = train(data[params["numeric"]], regs, params, seed,
                                    predictors=search.family_predictors(regs), curves=True,
                                    device=device)
             run = cache[key]

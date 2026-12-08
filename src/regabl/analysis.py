@@ -45,9 +45,9 @@ def model_of(config):
     return "XGB" if is_xgb(config) else "MLP"
 
 
-def config_grid(config):
-    """Combinations searched for `config`, in the order of its grid."""
-    return xgb.grid() if is_xgb(config) else exp.grid(config)
+def config_grid(config, dataset):
+    """Combinations searched for `config` on `dataset`, in the order of its grid."""
+    return xgb.grid() if is_xgb(config) else exp.grid(config, dataset)
 
 
 def final_seeds(config):
@@ -68,10 +68,13 @@ def training_family(config):
     return XGB if is_xgb(config) else search.training_regs(config)
 
 
-def varying_params(config):
-    """Parameters with more than one value in the grid of `config`: {name: sorted values}."""
+def varying_params(config, dataset):
+    """Parameters with more than one value in the grid of `config` on `dataset`.
+
+    Returns {name: sorted values}.
+    """
     values = {}
-    for params in config_grid(config):
+    for params in config_grid(config, dataset):
         for name, value in params.items():
             if value is not None:
                 values.setdefault(name, set()).add(value)
@@ -124,7 +127,7 @@ def fold_report(root, dataset, config, fold):
               "winner": None, "selection": [], "final": final, "rows": rows + final,
               "diverged": {phase: sum(_diverged(r) for r in rows + final if r["phase"] == phase)
                            for phase in ("search", "rerun", "final")}}
-    allowed = {search.frozen(p) for p in config_grid(config)}
+    allowed = {search.frozen(p) for p in config_grid(config, dataset)}
     if any(search.frozen(r["params"]) not in allowed for r in rows + final):
         report["problems"].append(f"{where}: runs outside the current grid (the design "
                                   "changed after these runs)")
@@ -168,9 +171,13 @@ def check_completeness(root, datasets=DATASETS, folds=range(N_FOLDS)):
     marker = Path(root) / search.ROOT_MARKER
     if marker.exists() and marker.read_text().split()[:1] == ["fake"]:
         warnings.append("fake results (pilot on random data): not results of the project")
-    commits = sorted({row["commit"] for row in rows})
+    by_dataset = {}
+    for row in rows:
+        by_dataset.setdefault(row["dataset"], set()).add(row["commit"])
+    commits = sorted(set().union(*by_dataset.values()))
     if len(commits) > 1:
-        warnings.append(f"runs from {len(commits)} code versions: {commits}")
+        each = "; ".join(f"{d}: {', '.join(sorted(c))}" for d, c in by_dataset.items())
+        warnings.append(f"runs from {len(commits)} code versions ({each})")
     if any(c.endswith("-dirty") for c in commits):
         warnings.append("some runs come from uncommitted code")
     for library in ("torch", "xgboost"):
@@ -437,16 +444,33 @@ def _column(frame, name):
     return frame[name] if name in frame else pd.Series(dtype=float)
 
 
+def _scope_values(config, scope, datasets):
+    """Varying parameters of `config` in a scope: the grid of its dataset, or for 'all'
+    the union of the grids of `datasets`. Returns {name: sorted values}."""
+    found = {}
+    for dataset in datasets if scope == "all" else [scope]:
+        for name, values in varying_params(config, dataset).items():
+            found.setdefault(name, set()).update(values)
+    return {name: sorted(values) for name, values in found.items()}
+
+
 def chosen_values(wins):
-    """How often each value of the grid is chosen, per configuration and dataset."""
+    """How often each value of the grid is chosen, per configuration and dataset.
+
+    The scope 'all' lists the values of the grids of every dataset (they can differ).
+    """
     out = []
     won = wins[wins["winner"]]
+    datasets = [d for d in DATASETS if d in set(won["dataset"])]
     for config in CONFIGS:
         rows = won[won["config"] == config]
-        for name, values in varying_params(config).items():
-            for scope, part in _scopes(rows):
+        scopes = [(scope, part, _scope_values(config, scope, datasets))
+                  for scope, part in _scopes(rows)]
+        names = dict.fromkeys(name for *_, values in scopes for name in values)
+        for name in names:
+            for scope, part, values in scopes:
                 column = _column(part, name)
-                for value in values:
+                for value in values.get(name, ()):
                     out.append({"dataset": scope, "config": config, "parameter": name,
                                 "value": value, "count": int((column == value).sum()),
                                 "n_winners": len(part)})
@@ -454,25 +478,40 @@ def chosen_values(wins):
 
 
 def grid_boundary(wins):
-    """How often the winner is at the lowest or highest value of its grid.
+    """How often the winner is at the lowest or highest value of the grid of its dataset.
 
-    Only for parameters with at least BOUNDARY_MIN_VALUES values in the grid of the
-    configuration: with two values every choice is on the boundary.
+    Only for parameters with at least BOUNDARY_MIN_VALUES values in that grid: with two
+    values every choice is on the boundary. The scope 'all' adds up the datasets; its
+    low and high are given only if they are the same in every dataset.
     """
     out = []
     won = wins[wins["winner"]]
     for config in CONFIGS:
         rows = won[won["config"] == config]
-        for name, values in varying_params(config).items():
-            if len(values) < BOUNDARY_MIN_VALUES:
-                continue
-            for scope, part in _scopes(rows):
+        parts = [(scope, part) for scope, part in _scopes(rows) if scope != "all"]
+        grids = {scope: varying_params(config, scope) for scope, _ in parts}
+        names = dict.fromkeys(name for values in grids.values() for name in values)
+        for name in names:
+            found = []
+            for scope, part in parts:
+                values = grids[scope].get(name, [])
+                if len(values) < BOUNDARY_MIN_VALUES:
+                    continue
                 column = _column(part, name)
-                out.append({"dataset": scope, "config": config, "parameter": name,
-                            "low": values[0], "high": values[-1],
-                            "at_low": int((column == values[0]).sum()),
-                            "at_high": int((column == values[-1]).sum()),
-                            "n_winners": len(part)})
+                found.append({"dataset": scope, "config": config, "parameter": name,
+                              "low": values[0], "high": values[-1],
+                              "at_low": int((column == values[0]).sum()),
+                              "at_high": int((column == values[-1]).sum()),
+                              "n_winners": len(part)})
+            if not found:
+                continue
+            lows, highs = {r["low"] for r in found}, {r["high"] for r in found}
+            out += found + [{
+                "dataset": "all", "config": config, "parameter": name,
+                "low": lows.pop() if len(lows) == 1 else math.nan,
+                "high": highs.pop() if len(highs) == 1 else math.nan,
+                **{key: sum(r[key] for r in found) for key in ("at_low", "at_high",
+                                                                "n_winners")}}]
     return pd.DataFrame(out)
 
 
@@ -524,7 +563,7 @@ def times_per_training(root, datasets=DATASETS, folds=range(N_FOLDS)):
             seed = search_seed(config)
             measured = [duration.get(_training_key(dataset, fold, "search", seed, config,
                                                    params), 0.0)
-                        for fold in folds for params in config_grid(config)]
+                        for fold in folds for params in config_grid(config, dataset)]
             measured = [s for s in measured if s > 0]
             out.append({"dataset": dataset, "config": config, "model": model_of(config),
                         "seconds_mean": float(np.mean(measured)) if measured else math.nan,

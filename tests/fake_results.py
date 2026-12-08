@@ -113,8 +113,8 @@ class FakeXGB:
         return xgb.XGBRun({"train": {"bacc": 0.97, "loss": 0.1}, "eval": values}, 0.5)
 
 
-def loader(dataset, fold, final=False):
-    return types.SimpleNamespace(dataset=dataset, fold=fold, final=final)
+def loader(dataset, fold, final=False, numeric="standard"):
+    return types.SimpleNamespace(dataset=dataset, fold=fold, final=final, numeric=numeric)
 
 
 def build(root, datasets=DATASETS, folds=range(N_FOLDS), diverge=diverges):

@@ -14,6 +14,8 @@ from regabl import train as tr
 from regabl.data import fake_fold
 
 ALL = list(exp.CONFIGS)
+DATASET = "mfeat-factors"  # searched with GRID; credit-g and phoneme have their own grid
+assert DATASET not in exp.DATASET_GRIDS
 
 
 def score(params, seed, predictor):
@@ -44,20 +46,20 @@ class FakeTrain:
 
 
 def fake_loader(events):
-    def load(dataset, fold, final=False):
+    def load(dataset, fold, final=False, numeric="standard"):
         events.append(("load", final))
-        return types.SimpleNamespace(final=final)
+        return types.SimpleNamespace(final=final, numeric=numeric)
     return load
 
 
 def run(tmp_path, events, **kwargs):
     kwargs.setdefault("train", FakeTrain(events))
-    return search.run_fold(tmp_path, "credit-g", 0, load=fake_loader(events), commit="abc",
+    return search.run_fold(tmp_path, DATASET, 0, load=fake_loader(events), commit="abc",
                            log=lambda message: None, **kwargs)
 
 
 def rows(root, config, phase=None):
-    found = res.read_records(res.result_path(root, "credit-g", config, 0))
+    found = res.read_records(res.result_path(root, DATASET, config, 0))
     return [r for r in found if phase is None or r["phase"] == phase]
 
 
@@ -68,7 +70,7 @@ def comparable(root):
              for config in ALL for r in rows(root, config)]
     found += [repr((c["config"], c["phase"], c["seed"], search.frozen(c["params"]),
                     [c[key] for key in res.CURVE_KEYS]))
-              for config in ALL for c in res.read_curves(root, "credit-g", config, 0)]
+              for config in ALL for c in res.read_curves(root, DATASET, config, 0)]
     return sorted(found)
 
 
@@ -232,7 +234,7 @@ def test_whole_fold(tmp_path):
     last_selection_training = max(i for i, e in enumerate(events) if e[:2] == ("train", False))
     assert len(loads) == 1 and loads[0] > last_selection_training
     # curves only for B1 and CT
-    curves = {p.parent.name for p in tmp_path.glob("curves/credit-g/*/fold0.jsonl")}
+    curves = {p.parent.name for p in tmp_path.glob(f"curves/{DATASET}/*/fold0.jsonl")}
     assert curves == set(search.CURVE_CONFIGS)
     # each training counted once: the durations add up to the computing time
     seconds = sum(r["seconds"] for config in ALL for r in rows(tmp_path, config))
@@ -304,7 +306,9 @@ def test_diverged_runs_are_saved_and_never_chosen(tmp_path):
 
     summary = run(tmp_path, [], train=FakeTrain([], diverge=diverge))
     assert summary.diverged > 0
-    for config, params in summary.winners.items():
+    chosen = [params for params in summary.winners.values() if params is not None]
+    assert chosen  # a configuration whose 3 best all diverge has no winner
+    for params in chosen:
         assert params["lr"] != 0.1 and params["momentum"] != 0.9
     nulls = [r for r in rows(tmp_path, "B1", "search") if r["params"]["lr"] == 0.1]
     assert nulls and all(r["val"] == {"bacc": None, "loss": None} for r in nulls)
@@ -316,6 +320,24 @@ def test_no_valid_combination_gives_no_final_runs(tmp_path):
     assert all(params is None for params in summary.winners.values())
     assert all(not rows(tmp_path, c, "final") for c in ALL)
     assert ("load", True) not in events
+
+
+def test_a_dataset_with_its_own_grid(tmp_path):
+    """credit-g: the search runs are the grid of credit-g (DATASET_GRIDS, EXCLUDED)."""
+    events = []
+    summary = search.run_fold(tmp_path, "credit-g", 0, load=fake_loader(events),
+                              train=FakeTrain(events), commit="abc", log=lambda message: None)
+    plan = search.search_plan(ALL, "credit-g")
+    assert sum(1 for e in events if e[0] == "train" and e[2] == 100) == len(plan) == 2260
+    for config in ALL:
+        found = res.read_records(res.result_path(tmp_path, "credit-g", config, 0))
+        searched = [r["params"] for r in found if r["phase"] == "search"]
+        expected = [] if config in exp.SEARCH_FROM else exp.grid(config, "credit-g")
+        assert sorted(map(search.frozen, searched)) == sorted(map(search.frozen, expected))
+        assert all((r["params"]["lr"], r["params"]["momentum"]) != (0.1, 0.9) for r in found)
+        assert exp.fits(config, summary.winners[config], "credit-g")
+    assert {p["dropout"] for p in exp.grid("CT", "credit-g")} == {0.1, 0.2, 0.5}
+    assert {p["numeric"] for p in exp.grid("CT", "credit-g")} == {"standard", "quantile"}
 
 
 def test_only_some_configurations(tmp_path):
@@ -370,6 +392,25 @@ def test_real_and_fake_results_never_share_a_folder(tmp_path):
         search.claim_root(tmp_path / "c", "real")  # real results need a commit
 
 
+def test_copy_runs_of_some_datasets(tmp_path):
+    source, dest = tmp_path / "source", tmp_path / "dest"
+    for kind in ("raw", "curves"):
+        (source / kind / "cnae-9" / "B1").mkdir(parents=True)
+        (source / kind / "cnae-9" / "B1" / "fold0.jsonl").write_text(f"{kind}\n")
+    with pytest.raises(ValueError, match="real results"):
+        search.copy_runs(source, dest, ["cnae-9"])
+    search.claim_root(source, "real", "aaa1111")
+    search.copy_runs(source, dest, ["cnae-9"])
+    copied = dest / "curves" / "cnae-9" / "B1" / "fold0.jsonl"
+    assert copied.read_text() == "curves\n" and not (dest / search.ROOT_MARKER).exists()
+    search.copy_runs(source, dest, ["cnae-9"])  # again: the same files, nothing to do
+    copied.write_text("changed\n")
+    with pytest.raises(ValueError, match="not overwritten"):
+        search.copy_runs(source, dest, ["cnae-9"])
+    with pytest.raises(ValueError, match="no runs of mfeat-factors"):
+        search.copy_runs(source, dest, ["mfeat-factors"])
+
+
 def test_real_results_folder_keeps_one_commit(tmp_path):
     search.claim_root(tmp_path, "real", "aaa1111")
     search.claim_root(tmp_path, "real", "aaa1111")  # resume with the same code
@@ -384,17 +425,17 @@ def test_real_training_on_a_tiny_design(tmp_path, monkeypatch):
                          ("units", (64,)), ("dropout", (0.2,)), ("mixup_alpha", (0.2,))):
         monkeypatch.setitem(exp.GRID, name, values)
 
-    def load(dataset, fold, final=False):
-        data = fake_fold(dataset, fold, final)
+    def load(dataset, fold, final=False, numeric="standard"):
+        data = fake_fold(dataset, fold, final, numeric)
         n = 96 if final else 64
         return replace(data, X_train=data.X_train[:n], y_train=data.y_train[:n])
 
-    summary = search.run_fold(tmp_path, "credit-g", 0, configs=["B1", "CT"], load=load,
+    summary = search.run_fold(tmp_path, DATASET, 0, configs=["B1", "CT"], load=load,
                               commit="abc", log=lambda message: None)
     assert summary.trained == 3 + 9 + 10  # searches, reruns (2 + 1 combinations), finals
     for config in ("B1", "CT"):
         assert len(rows(tmp_path, config, "final")) == 5
-        assert len(res.read_curves(tmp_path, "credit-g", config, 0)) == len(
+        assert len(res.read_curves(tmp_path, DATASET, config, 0)) == len(
             rows(tmp_path, config, "search")) + len(rows(tmp_path, config, "rerun"))
     table = res.load_all(tmp_path)
     assert table["test_bacc"].notna().sum() == 10

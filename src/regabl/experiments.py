@@ -8,7 +8,7 @@ from regabl.data import DATASETS, N_FOLDS
 
 # Regularizers (besides L2) and the parameter each one needs, if any.
 REGULARIZERS = {"DO": "dropout", "BN": None, "SE": None, "SWA": None, "MU": "mixup_alpha"}
-BASE_PARAMS = ("lr", "momentum", "weight_decay", "units")
+BASE_PARAMS = ("lr", "momentum", "weight_decay", "units", "numeric")
 PARAM_NAMES = BASE_PARAMS + tuple(p for p in REGULARIZERS.values() if p)
 
 # Values of the grid search. Combinations are listed in this order (PARAM_NAMES,
@@ -18,9 +18,23 @@ GRID = {
     "momentum": (0.5, 0.9),
     "weight_decay": (0.0, 1e-4, 1e-3, 1e-2),
     "units": (64, 256),
+    "numeric": ("standard",),  # transformation of the numerical columns (data.NUMERIC)
     "dropout": (0.2, 0.5),
     "mixup_alpha": (0.2, 1.0),
 }
+
+# Grids of single datasets: the values that replace those of GRID, same order rule
+# (docs/decisions.md, 08/12). Other datasets use GRID.
+_EXTENDED = {"numeric": ("standard", "quantile"), "dropout": (0.1, 0.2, 0.5),
+             "mixup_alpha": (0.1, 0.2, 1.0)}
+DATASET_GRIDS = {"credit-g": _EXTENDED, "phoneme": _EXTENDED}
+
+# Combinations left out of the grid of a dataset: none has all the values of an entry.
+EXCLUDED = {dataset: ({"lr": 0.1, "momentum": 0.9},) for dataset in DATASET_GRIDS}
+
+# Value of a parameter in the rows saved before it existed: the first run (commit
+# 2445aa7) standardized the numerical columns (docs/decisions.md, 08/12).
+PARAM_DEFAULTS = {"numeric": "standard"}
 
 PHASE_SEEDS = {
     "search": (100,),
@@ -58,15 +72,25 @@ def _param_owner():
     return {param: reg for reg, param in REGULARIZERS.items() if param}
 
 
-def _grid_values(name):
-    """Values of one parameter; a clear error if the design forgot to give them."""
-    if name not in GRID:
+def _grid_values(name, dataset=None):
+    """Values of one parameter on `dataset`; a clear error if the design forgot them."""
+    values = {**GRID, **DATASET_GRIDS.get(dataset, {})}
+    if name not in values:
         raise ValueError(f"parameter {name!r} has no values in GRID")
-    return GRID[name]
+    return values[name]
 
 
-def _check_params(config, params):
-    """Raise ValueError if `params` is not a combination of the grid of `config`."""
+def _excluded(params, dataset):
+    """True if `params` has all the values of an entry of EXCLUDED for `dataset`."""
+    return any(all(params[name] == value for name, value in entry.items())
+               for entry in EXCLUDED.get(dataset, ()))
+
+
+def _check_params(config, params, dataset=None):
+    """Raise ValueError if `params` is not a combination of the grid of `config`.
+
+    `dataset` picks its grid (DATASET_GRIDS, EXCLUDED); None means GRID.
+    """
     if set(params) != set(PARAM_NAMES):
         raise ValueError(f"params must have exactly the keys {PARAM_NAMES}")
     active, decay_rule = CONFIGS[config]
@@ -78,9 +102,11 @@ def _check_params(config, params):
             expected = "a value" if regularizer in active else "None"
             raise ValueError(f"{name} must be {expected} for config {config}")
     for name in PARAM_NAMES:
-        values = _grid_values(name)
+        values = _grid_values(name, dataset)
         if params[name] is not None and params[name] not in values:
             raise ValueError(f"{name} = {params[name]} is not in the grid {values}")
+    if _excluded(params, dataset):
+        raise ValueError(f"{params} is excluded from the grid of {dataset}")
     decay = params["weight_decay"]
     if decay_rule == "zero" and decay != 0:
         raise ValueError(f"config {config} requires weight_decay = 0")
@@ -98,32 +124,36 @@ def check_run(dataset, config, fold, phase, seed, params):
         raise ValueError(f"fold must be in 0..{N_FOLDS - 1}")
     if seed not in PHASE_SEEDS.get(phase, ()):
         raise ValueError(f"seed {seed} is not valid for phase {phase!r}")
-    _check_params(config, params)
+    _check_params(config, params, dataset)
 
 
-def fits(config, params):
-    """True if `params` is one of the combinations searched for `config`."""
+def fits(config, params, dataset=None):
+    """True if `params` is one of the combinations searched for `config` on `dataset`."""
     try:
-        _check_params(config, params)
+        _check_params(config, params, dataset)
     except ValueError:
         return False
     return True
 
 
-def grid(config):
-    """All parameter combinations searched for `config`, in the fixed order of GRID."""
+def grid(config, dataset=None):
+    """All parameter combinations searched for `config` on `dataset`, in the fixed order.
+
+    `dataset` picks its grid (DATASET_GRIDS, EXCLUDED); None means GRID.
+    """
     active, decay_rule = CONFIGS[config]
     owner = _param_owner()
     choices = []
     for name in PARAM_NAMES:
         if name == "weight_decay":
-            values = [d for d in _grid_values(name) if _DECAY_RULES[decay_rule](d)]
+            values = [d for d in _grid_values(name, dataset) if _DECAY_RULES[decay_rule](d)]
         elif name in owner and owner[name] not in active:
             values = [None]
         else:
-            values = list(_grid_values(name))
+            values = list(_grid_values(name, dataset))
         choices.append(values)
-    return [dict(zip(PARAM_NAMES, combo)) for combo in itertools.product(*choices)]
+    combos = (dict(zip(PARAM_NAMES, combo)) for combo in itertools.product(*choices))
+    return [params for params in combos if not _excluded(params, dataset)]
 
 
 def same_training(config_a, config_b):

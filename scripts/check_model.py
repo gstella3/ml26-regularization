@@ -112,14 +112,15 @@ def check_b0grid():
               + " ".join(cells))
 
 
-def one_fold_trainings():
-    """(training regularizers, units, phase) of every training of one fold of one dataset.
+def one_fold_trainings(dataset):
+    """(training regularizers, units, phase) of every training of one fold of `dataset`.
 
-    Searches are shared between configurations with the same training (20,960 in all);
-    reruns and finals use the winner, whose units are unknown: both sizes count half.
+    Searches are shared between configurations with the same training (with the grids
+    of experiments.py); reruns and finals use the winner, whose units are unknown: both
+    sizes count half.
     """
     searches = {(exp.CONFIGS[c][0] - exp.PREDICTOR_ONLY, tuple(sorted(p.items())))
-                for c in exp.CONFIGS for p in exp.grid(c)}
+                for c in exp.CONFIGS for p in exp.grid(c, dataset)}
     jobs = [(regs, dict(p)["units"], "search", 1.0) for regs, p in searches]
     for config in exp.CONFIGS:
         regs = exp.CONFIGS[config][0] - exp.PREDICTOR_ONLY
@@ -137,10 +138,12 @@ def params_for(regs, units):
 
 def check_timing():
     torch.set_num_threads(1)
-    jobs = one_fold_trainings()
-    n_runs = sum(weight for *_, weight in jobs)
-    print(f"trainings per fold: {n_runs:.0f}, in all: {n_runs * len(DATASETS) * N_FOLDS:.0f}")
-    kinds = sorted({(regs, units) for regs, units, *_ in jobs}, key=lambda k: (sorted(k[0]), k[1]))
+    jobs = {dataset: one_fold_trainings(dataset) for dataset in DATASETS}
+    n_runs = {dataset: sum(weight for *_, weight in found) for dataset, found in jobs.items()}
+    print("trainings per fold: " + ", ".join(f"{d} {n:.0f}" for d, n in n_runs.items())
+          + f"; in all: {sum(n_runs.values()) * N_FOLDS:.0f}")
+    kinds = sorted({(regs, units) for found in jobs.values() for regs, units, *_ in found},
+                   key=lambda k: (sorted(k[0]), k[1]))
     total = 0.0
     for dataset in DATASETS:
         data = fake_fold(dataset, 0)
@@ -152,7 +155,7 @@ def check_timing():
             seconds[regs, units] = run.seconds
         ratio = len(final.X_train) / len(data.X_train)  # finals train on more examples
         fold = sum(weight * seconds[regs, units] * (ratio if phase == "final" else 1.0)
-                   for regs, units, phase, weight in jobs)
+                   for regs, units, phase, weight in jobs[dataset])
         steps = tr.EPOCHS * -(-len(data.X_train) // tr.BATCH_SIZE)
         per_step = np.mean(list(seconds.values())) / steps * 1000
         print(f"{dataset:14} {steps:5d} steps/run, {min(seconds.values()):5.2f}-"

@@ -73,8 +73,10 @@ significative (`CURVE_DIGITS`): servono solo per i grafici, e le loss piccole no
 - **Configurazioni** (definite in `experiments.py`): `B0`, `B0+L2`, `B1`, `B1+DO`, `B1+BN`,
   `B1+SE`, `B1+SWA`, `B1+MU`, `B0+DO`, `B0+BN`, `B0+SE`, `B0+SWA`, `B0+MU`, `CT`, `CT-DO`,
   `CT-BN`, `CT-SE`, `CT-SWA`, `CT-MU`, `CT-L2`.
-- **Parametri:** solo valori di `GRID`; `grid(config)` dà le combinazioni di una
-  configurazione in un ordine fisso, che decide gli spareggi esatti nella selezione.
+- **Parametri:** solo valori di `GRID`, o della griglia del dataset (`DATASET_GRIDS`, `EXCLUDED`:
+  credit-g e phoneme, [decisions.md](decisions.md), 08/12); `grid(config, dataset)` dà le
+  combinazioni di una configurazione in un ordine fisso, che decide gli spareggi esatti nella
+  selezione.
 - **B0, B0+L2 e B0+X** (`SEARCH_FROM`): i run `search` non si ripetono. Sono quelli di B1 e
   B1+X con i parametri ammessi dalla propria griglia (`weight_decay` 0 per B0 e B0+X, > 0 per
   B0+L2). `rerun` e `final` si scrivono sotto il proprio nome.
@@ -86,7 +88,9 @@ significative (`CURVE_DIGITS`): servono solo per i grafici, e le loss piccole no
 
 ### Se cambiano gli esperimenti
 
-Si modifica solo `experiments.py`; `results.py` e il formato dei file restano uguali.
+Si modifica solo `experiments.py`; `results.py` e il formato dei file restano uguali. Un
+parametro nuovo manca nelle righe salvate prima: in lettura vale `None`, o il valore in
+`PARAM_DEFAULTS` (`numeric` = `standard`, [decisions.md](decisions.md), 08/12).
 
 | Cambiamento | Dove |
 | --- | --- |
@@ -130,7 +134,7 @@ extra.
 
 `tests/test_experiments.py` controlla il disegno contro `proposal.md`: combinazioni per
 configurazione, totale di 28.640 addestramenti (20.960 condividendo quelli che differiscono
-solo per SE e SWA), validità e ordine delle griglie, regole di `weight_decay`, valori fuori
+solo per SE e SWA), le griglie di credit-g e phoneme (35.880 addestramenti in tutto), validità e ordine delle griglie, regole di `weight_decay`, valori fuori
 griglia, errore chiaro per un parametro senza valori in `GRID`, riuso delle ricerche,
 `same_training`.
 

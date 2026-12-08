@@ -55,13 +55,33 @@ def test_numerical_standardized_and_onehot_binary():
     assert set(np.unique(train[:, 1:])) == {0.0, 1.0}
 
 
-def test_evaluation_data_does_not_influence_training_data():
+def test_quantile_transformation_of_the_numerical_columns():
+    X, y, categorical = toy_data(1000)
+    X["num"] = np.exp(X["num"] * 2)  # long right tail
+    standard = data.make_fold(X, y, categorical, 0)
+    fold = data.make_fold(X, y, categorical, 0, numeric="quantile")
+    train, evaluation = fold.X_train.numpy(), fold.X_eval.numpy()
+    assert fold.n_features == standard.n_features == 5
+    assert np.array_equal(train[:, 1:], standard.X_train.numpy()[:, 1:])  # one-hot unchanged
+    assert abs(np.median(train[:, 0])) < 0.05 and abs(train[:, 0].std() - 1) < 0.1
+    assert abs(float(pd.Series(train[:, 0]).skew())) < 0.2  # the tail is gone
+    train_idx = data.split_indices(data.assign_parts(y), 0)[0]
+    raw = X["num"].iloc[train_idx].fillna(X["num"].iloc[train_idx].median()).to_numpy()
+    order = np.argsort(raw, kind="stable")
+    assert np.all(np.diff(train[order, 0]) >= -1e-6)  # monotone: the order is kept
+    assert np.isfinite(evaluation).all()
+    with pytest.raises(ValueError, match="numeric"):
+        data.make_fold(X, y, categorical, 0, numeric="log")
+
+
+@pytest.mark.parametrize("numeric", data.NUMERIC)
+def test_evaluation_data_does_not_influence_training_data(numeric):
     X, y, categorical = toy_data()
     _, val, test = data.split_indices(data.assign_parts(y), 0)
     changed = X.copy()
     changed.iloc[np.concatenate([val, test]), 0] = 1e6
-    before = data.make_fold(X, y, categorical, 0)
-    after = data.make_fold(changed, y, categorical, 0)
+    before = data.make_fold(X, y, categorical, 0, numeric=numeric)
+    after = data.make_fold(changed, y, categorical, 0, numeric=numeric)
     assert np.array_equal(before.X_train.numpy(), after.X_train.numpy())
 
 

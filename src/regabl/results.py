@@ -144,8 +144,20 @@ def _append_line(path, obj):
         os.fsync(handle.fileno())
 
 
+def _with_defaults(row):
+    """An MLP row saved before a parameter existed gets experiments.PARAM_DEFAULTS."""
+    if row.get("config") in exp.CONFIGS:
+        missing = {k: v for k, v in exp.PARAM_DEFAULTS.items() if k not in row["params"]}
+        if missing:
+            row["params"] = {**row["params"], **missing}
+    return row
+
+
 def read_records(path):
-    """Rows of a file; a later line replaces an earlier one with the same key."""
+    """Rows of a file; a later line replaces an earlier one with the same key.
+
+    Parameters missing from an MLP row get their value from experiments.PARAM_DEFAULTS.
+    """
     path = Path(path)
     if not path.exists():
         return []
@@ -155,7 +167,7 @@ def read_records(path):
             if not line.strip():
                 continue
             try:
-                row = json.loads(line)
+                row = _with_defaults(json.loads(line))
                 key = run_key(row["phase"], row["seed"], row["params"])
             except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
                 warnings.warn(f"{path}: skipping invalid line {number}")
@@ -188,7 +200,7 @@ def load_selection_rows(root, dataset, config, fold):
     parent = exp.SEARCH_FROM.get(config)
     if parent:
         for row in read_records(result_path(root, dataset, parent, fold)):
-            if row["phase"] == "search" and exp.fits(config, row["params"]):
+            if row["phase"] == "search" and exp.fits(config, row["params"], dataset):
                 rows.append({**row, "config": config})
     rows += read_records(result_path(root, dataset, config, fold))
     unique = {run_key(r["phase"], r["seed"], r["params"]): r

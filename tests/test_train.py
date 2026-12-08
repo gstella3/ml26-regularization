@@ -15,7 +15,7 @@ from regabl import train as tr
 from regabl.data import fake_fold
 from regabl.model import build_mlp
 
-B1 = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-4, "units": 64,
+B1 = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-4, "units": 64, "numeric": "standard",
       "dropout": None, "mixup_alpha": None}
 CT = {**B1, "dropout": 0.2, "mixup_alpha": 0.2}
 CT_ACTIVE = frozenset(exp.REGULARIZERS)

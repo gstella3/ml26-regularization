@@ -2,7 +2,7 @@
 import pytest
 
 from regabl import experiments as exp
-from regabl.data import DATASETS, N_FOLDS
+from regabl.data import DATASETS, N_FOLDS, NUMERIC
 
 # Combinations per configuration, as in the table of the proposal.
 PROPOSAL_GRID_SIZES = {
@@ -13,39 +13,79 @@ PROPOSAL_GRID_SIZES = {
     "CT-L2": 48,
 }
 
+# Combinations on credit-g and phoneme (docs/decisions.md, 08/12), counted by hand:
+# 5 (lr, momentum) pairs (3 x 2 without lr 0.1 with momentum 0.9), weight decay 4 values
+# (3 positive), units 2, numeric 2, dropout 3, mixup_alpha 3.
+DATASET_GRID_SIZES = {
+    "B1": 80, "B0": 20, "B0+L2": 60,
+    "B1+DO": 240, "B1+BN": 80, "B1+SE": 80, "B1+SWA": 80, "B1+MU": 240,
+    "B0+DO": 60, "B0+BN": 20, "B0+SE": 20, "B0+SWA": 20, "B0+MU": 60,
+    "CT": 540, "CT-DO": 180, "CT-BN": 540, "CT-SE": 540, "CT-SWA": 540, "CT-MU": 180,
+    "CT-L2": 180,
+}
+
 
 def frozen(params):
     return tuple(sorted(params.items()))
 
 
-def total_trainings(search_key):
-    """Trainings of the whole design; searches with the same key are trained once."""
-    searches = {search_key(config, frozen(params))
-                for config in exp.CONFIGS for params in exp.grid(config)}
+def total_trainings(search_key, datasets=None):
+    """Trainings of the whole design; searches with the same key are trained once.
+
+    datasets=None: GRID on every dataset, as in the proposal.
+    """
     after_search = (exp.RERUN_TOP * len(exp.PHASE_SEEDS["rerun"])
                     + len(exp.PHASE_SEEDS["final"]))
-    per_fold = len(searches) + len(exp.CONFIGS) * after_search
-    return per_fold * len(DATASETS) * N_FOLDS
+    total = 0
+    for dataset in datasets or [None] * len(DATASETS):
+        searches = {search_key(config, frozen(params))
+                    for config in exp.CONFIGS for params in exp.grid(config, dataset)}
+        total += (len(searches) + len(exp.CONFIGS) * after_search) * N_FOLDS
+    return total
 
 
 def test_grid_sizes_match_the_proposal():
     assert {c: len(exp.grid(c)) for c in exp.CONFIGS} == PROPOSAL_GRID_SIZES
+    for dataset in DATASETS:
+        expected = DATASET_GRID_SIZES if dataset in exp.DATASET_GRIDS else PROPOSAL_GRID_SIZES
+        assert {c: len(exp.grid(c, dataset)) for c in exp.CONFIGS} == expected
 
 
 def test_totals_match_the_proposal():
+    reuse = lambda c, p: (exp.SEARCH_FROM.get(c, c), p)  # noqa: E731
+    share = lambda c, p: (exp.CONFIGS[c][0] - exp.PREDICTOR_ONLY, p)  # noqa: E731
     # reusing only the searches of SEARCH_FROM (B0 and B0+X from B1 and B1+X)
-    assert total_trainings(lambda c, p: (exp.SEARCH_FROM.get(c, c), p)) == 28_640
+    assert total_trainings(reuse) == 28_640
     # also sharing the trainings that differ only in SE and SWA
-    assert total_trainings(lambda c, p: (exp.CONFIGS[c][0] - exp.PREDICTOR_ONLY, p)) == 20_960
+    assert total_trainings(share) == 20_960
+    # with the grids of credit-g and phoneme: 2 datasets as in the proposal, 2 with
+    # (3500 or 2260 searches + 20 x 14 after the search) x 5 folds
+    assert total_trainings(reuse, DATASETS) == 28_640 // 2 + 2 * (3500 + 280) * 5 == 52_120
+    assert total_trainings(share, DATASETS) == 20_960 // 2 + 2 * (2260 + 280) * 5 == 35_880
 
 
+def test_dataset_grids():
+    assert set(exp.DATASET_GRIDS) == set(exp.EXCLUDED) == {"credit-g", "phoneme"}
+    assert exp.GRID["numeric"] == ("standard",)  # as in the first run
+    assert set(exp.DATASET_GRIDS["credit-g"]["numeric"]) == set(NUMERIC)
+    for dataset, grid in exp.DATASET_GRIDS.items():
+        assert set(grid) <= set(exp.PARAM_NAMES)
+        assert all(list(v) == sorted(v) for name, v in grid.items() if name != "numeric")
+        assert grid["numeric"][0] == "standard"  # exact ties go to the first run's choice
+        assert all(set(entry) <= set(exp.PARAM_NAMES) for entry in exp.EXCLUDED[dataset])
+
+
+@pytest.mark.parametrize("dataset", DATASETS)
 @pytest.mark.parametrize("config", exp.CONFIGS)
-def test_grid_combinations_are_valid_and_distinct(config):
-    combos = exp.grid(config)
+def test_grid_combinations_are_valid_and_distinct(config, dataset):
+    combos = exp.grid(config, dataset)
     assert len({frozen(p) for p in combos}) == len(combos)
     for params in combos:
-        exp.check_run("credit-g", config, 0, "search", 100, params)
-        assert exp.fits(config, params)
+        exp.check_run(dataset, config, 0, "search", 100, params)
+        assert exp.fits(config, params, dataset)
+    # the excluded pair is left out on credit-g and phoneme only
+    pairs = {(p["lr"], p["momentum"]) for p in combos}
+    assert ((0.1, 0.9) in pairs) == (dataset not in exp.DATASET_GRIDS)
 
 
 def test_grid_order_is_fixed():
@@ -70,7 +110,22 @@ def test_values_outside_the_grid_are_rejected():
     for name, value in (("lr", 0.05), ("units", 128), ("dropout", 0.3), ("weight_decay", 0.1)):
         assert not exp.fits("B1+DO", {**params, name: value})
         with pytest.raises(ValueError):
-            exp.check_run("credit-g", "B1+DO", 0, "search", 100, {**params, name: value})
+            exp.check_run("cnae-9", "B1+DO", 0, "search", 100, {**params, name: value})
+
+
+def test_values_of_the_dataset_grids():
+    params = dict(exp.grid("CT")[0])
+    for name, value in (("dropout", 0.1), ("mixup_alpha", 0.1), ("numeric", "quantile")):
+        assert exp.fits("CT", {**params, name: value}, "credit-g")
+        assert exp.fits("CT", {**params, name: value}, "phoneme")
+        assert not exp.fits("CT", {**params, name: value}, "cnae-9")
+    params = dict(exp.grid("B1+DO")[0])
+    fast = {**params, "lr": 0.1, "momentum": 0.9}
+    assert exp.fits("B1+DO", fast, "cnae-9") and exp.fits("B1+DO", fast)
+    for dataset in ("credit-g", "phoneme"):
+        assert not exp.fits("B1+DO", fast, dataset)
+        with pytest.raises(ValueError, match="excluded"):
+            exp.check_run(dataset, "B1+DO", 0, "search", 100, fast)
 
 
 def test_parameter_without_grid_values_gives_a_clear_error(monkeypatch):
@@ -88,8 +143,9 @@ def test_parameter_without_grid_values_gives_a_clear_error(monkeypatch):
 @pytest.mark.parametrize("child, parent", exp.SEARCH_FROM.items())
 def test_search_reuse_has_the_same_training_and_predictor(child, parent):
     assert exp.CONFIGS[child][0] == exp.CONFIGS[parent][0]
-    parent_grid = {frozen(p) for p in exp.grid(parent)}
-    assert {frozen(p) for p in exp.grid(child)} <= parent_grid
+    for dataset in (None, *DATASETS):
+        parent_grid = {frozen(p) for p in exp.grid(parent, dataset)}
+        assert {frozen(p) for p in exp.grid(child, dataset)} <= parent_grid
 
 
 def test_same_training():

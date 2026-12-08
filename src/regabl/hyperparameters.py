@@ -6,7 +6,7 @@ tests/test_hyperparameters.py checks that it matches the code.
 from regabl import experiments as exp
 from regabl import train as tr
 from regabl import xgb
-from regabl.data import N_FOLDS, SPLIT_SEED
+from regabl.data import DATASETS, N_FOLDS, SPLIT_SEED
 from regabl.model import N_HIDDEN, dropout_after
 
 HEADER = """\
@@ -19,6 +19,18 @@ HEADER = """\
 def describe():
     """Fixed settings, grids, configurations and protocol, as plain Python values."""
     return {
+        "preprocessing": {
+            "fitted_on": "training set of the fold (training + validation for the final runs)",
+            "numerical_columns": "median imputation, then grid: numeric",
+            "numeric": {
+                "standard": "standardization (mean 0, standard deviation 1)",
+                "quantile": "quantile transformation to a normal distribution "
+                            "(scikit-learn QuantileTransformer, up to 1000 quantiles, "
+                            "no subsampling)",
+            },
+            "categorical_columns": "missing values as a category, then one-hot (0/1)",
+            "constant_columns": "removed",
+        },
         "network": {
             "type": "MLP",
             "hidden_layers": N_HIDDEN,
@@ -60,6 +72,16 @@ def describe():
                       f"{list(tr.SNAPSHOT_EPOCHS[:-1])} and of the SWA model",
         },
         "grid": {name: list(values) for name, values in exp.GRID.items()},
+        "grid_datasets": [d for d in DATASETS if d not in exp.DATASET_GRIDS],
+        "dataset_grids": {
+            dataset: {
+                "replaces": {name: list(values) for name, values in grid.items()},
+                "excluded": [dict(entry) for entry in exp.EXCLUDED.get(dataset, ())],
+                "combinations": {config: len(exp.grid(config, dataset))
+                                 for config in exp.CONFIGS},
+            }
+            for dataset, grid in exp.DATASET_GRIDS.items()
+        },
         "configurations": {
             config: {
                 "regularizers": sorted(active),
@@ -99,6 +121,7 @@ def describe():
             "other_parameters": "XGBoost defaults (version in requirements.txt)",
             "objective": "binary:logistic with 2 classes, multi:softprob otherwise",
             "sample_weight": "class weights N / (K * n_c) of the training set",
+            "numeric": "standard on every dataset",
             "model_selection": {
                 "search_seed": xgb.PHASE_SEEDS["search"],
                 "rerun": "none: without sampling the result does not depend on the seed",

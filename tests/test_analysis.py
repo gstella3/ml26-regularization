@@ -153,7 +153,8 @@ def test_diverged_runs_and_folds_without_winner_are_counted(fake):
     for config in ("B1+BN", "B0+BN"):
         s, d = both(config)
         assert (s["n_folds"], s["folds_without_winner"]) == (4, 1)
-        assert d["diverged_search"] == len(exp.grid(config)) and d["folds_without_winner"] == 1
+        assert d["diverged_search"] == len(exp.grid(config, "credit-g"))
+        assert d["folds_without_winner"] == 1
     # fold 0: the reruns with seed 101 of B1+DO diverge: no winner either
     s, d = both("B1+DO")
     assert (s["n_folds"], s["folds_without_winner"]) == (4, 1)
@@ -268,30 +269,61 @@ def test_paper_comparison(fake):
 
 # ------------------------------------------------------ model selection
 
+def test_grid_boundary_of_grids_that_differ(monkeypatch):
+    """Each winner is counted against the grid of its dataset; 'all' adds them up."""
+    monkeypatch.setitem(exp.DATASET_GRIDS, "credit-g", {"lr": (0.01, 0.03, 0.3)})
+    monkeypatch.setitem(exp.EXCLUDED, "credit-g", ())
+    wins = pd.DataFrame({"dataset": ["credit-g", "cnae-9", "cnae-9"], "config": "B1",
+                         "winner": True, "lr": [0.3, 0.1, 0.01], "momentum": 0.5,
+                         "weight_decay": [0.0, 0.01, 0.0], "units": 64})
+    bound = an.grid_boundary(wins)
+    lr = get(bound, dataset="credit-g", config="B1", parameter="lr")
+    assert (lr["high"], lr["at_low"], lr["at_high"]) == (0.3, 0, 1)
+    lr = get(bound, dataset="all", config="B1", parameter="lr")
+    assert lr["low"] == 0.01 and math.isnan(lr["high"])  # 0.3 or 0.1, by dataset
+    assert (lr["at_low"], lr["at_high"], lr["n_winners"]) == (1, 2, 3)
+    decay = get(bound, dataset="all", config="B1", parameter="weight_decay")
+    assert (decay["low"], decay["high"], decay["at_low"], decay["at_high"]) == (0.0, 0.01, 2, 1)
+
+
 def test_chosen_values(fake):
     chosen, wins = fake.tables["chosen_values"], fake.tables["winners"]
     sums = chosen.groupby(["dataset", "config", "parameter"]).agg(
         count=("count", "sum"), n=("n_winners", "first"))
     assert (sums["count"] == sums["n"]).all()
-    assert set(chosen[chosen.config == "B0"]["parameter"]) == {"lr", "momentum", "units"}
+    assert set(chosen[chosen.config == "B0"]["parameter"]) == {"lr", "momentum", "units",
+                                                               "numeric"}
+    assert set(chosen[(chosen.config == "B0") & (chosen.dataset == "cnae-9")]["parameter"]) == {
+        "lr", "momentum", "units"}
     assert set(chosen[chosen.config == "XGB"]["parameter"]) == set(xgb.GRID)
     b1 = wins[(wins.config == "B1") & (wins.dataset == "credit-g")]
     row = get(chosen, dataset="credit-g", config="B1", parameter="lr", value=0.01)
     assert row["count"] == (b1["lr"] == 0.01).sum() and row["n_winners"] == 5
     assert get(chosen, dataset="all", config="B1", parameter="lr", value=0.01)["n_winners"] == 20
+    rate = chosen[(chosen.config == "B1+DO") & (chosen.parameter == "dropout")]
+    wide = set(exp.DATASET_GRIDS["credit-g"]["dropout"])
+    assert set(rate[rate.dataset == "cnae-9"]["value"]) == set(exp.GRID["dropout"])
+    assert set(rate[rate.dataset == "credit-g"]["value"]) == wide
+    assert set(rate[rate.dataset == "all"]["value"]) == wide  # every value of every grid
 
 
 def test_grid_boundary_only_for_parameters_with_three_values(fake):
     bound = fake.tables["grid_boundary"]
-    params = bound.groupby("config")["parameter"].agg(set).to_dict()
-    assert params["B1"] == {"lr", "weight_decay"} and params["CT"] == {"lr", "weight_decay"}
-    assert params["B0"] == {"lr"} and params["XGB"] == {"learning_rate", "max_depth"}
+    params = bound.groupby(["dataset", "config"])["parameter"].agg(set).to_dict()
+    assert params["cnae-9", "B1"] == params["cnae-9", "CT"] == {"lr", "weight_decay"}
+    assert params["cnae-9", "B0"] == {"lr"}
+    assert params["cnae-9", "XGB"] == {"learning_rate", "max_depth"}
+    # credit-g and phoneme have 3 values of dropout and mixup_alpha (DATASET_GRIDS)
+    assert params["credit-g", "CT"] == {"lr", "weight_decay", "dropout", "mixup_alpha"}
+    assert params["all", "CT"] == params["credit-g", "CT"]
     row = get(bound, dataset="all", config="B1", parameter="weight_decay")
     assert (row["low"], row["high"]) == (0.0, 0.01)
     assert (bound["at_low"] + bound["at_high"] <= bound["n_winners"]).all()
     wins = fake.tables["winners"]
     b1 = wins[(wins.config == "B1") & wins.winner]
     assert row["at_low"] == (b1["weight_decay"] == 0.0).sum()
+    assert get(bound, dataset="all", config="CT", parameter="dropout")["n_winners"] == len(
+        wins[(wins.config == "CT") & wins.winner & wins.dataset.isin(list(exp.DATASET_GRIDS))])
     assert get(bound, dataset="credit-g", config="B1+BN", parameter="lr")["n_winners"] == 4
 
 
@@ -306,7 +338,8 @@ def test_times_per_training_include_the_shared_trainings(fake):
     assert mean("B1") == mean("B0") == mean("B1+SE") == mean("B0+SWA") == 1.0  # rows of B1
     assert mean("CT") == mean("CT-SE") == 4.0 and mean("CT-DO") == 3.0
     assert mean("XGB") == 0.5
-    assert get(times, dataset="phoneme", config="B0")["trainings"] == len(exp.grid("B0")) * 5
+    assert get(times, dataset="phoneme", config="B0")["trainings"] == len(
+        exp.grid("B0", "phoneme")) * 5
 
 
 def test_total_time_counts_each_training_once(fake):
@@ -341,12 +374,12 @@ def test_a_missing_rerun_stops_the_analysis(small):
 
 
 def test_a_missing_search_run_stops_the_analysis(small):
-    first = exp.grid("B1")[0]  # weight_decay 0: also a search run of B0
+    first = exp.grid("B1", "credit-g")[0]  # weight_decay 0: also a search run of B0
     fr.rewrite(small, "credit-g", "B1", 0, lambda r: not (r["phase"] == "search"
                                                          and r["params"] == first))
     found = problems(small)
-    assert "credit-g/B1/fold0: 1 of 48 search runs missing" in found
-    assert "credit-g/B0/fold0: 1 of 12 search runs missing" in found
+    assert "credit-g/B1/fold0: 1 of 80 search runs missing" in found
+    assert "credit-g/B0/fold0: 1 of 20 search runs missing" in found
 
 
 def test_a_missing_xgboost_run_stops_the_analysis(small):
@@ -356,7 +389,7 @@ def test_a_missing_xgboost_run_stops_the_analysis(small):
 
 def test_final_runs_must_use_the_winner(small):
     winner = an.fold_report(small, "credit-g", "B1", 0)["winner"]
-    other = next(p for p in exp.grid("B1") if p != winner)
+    other = next(p for p in exp.grid("B1", "credit-g") if p != winner)
     res.append_record(small, res.make_record(
         "credit-g", "B1", 0, "final", 0, other, {"bacc": 0.9, "loss": 0.3},
         test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu", commit="abc"))
@@ -366,7 +399,7 @@ def test_final_runs_must_use_the_winner(small):
 
 def test_final_runs_without_a_winner_are_a_problem(small):
     assert an.fold_report(small, "credit-g", "B1+DO", 0)["winner"] is None  # fr.diverges
-    params = exp.grid("B1+DO")[0]
+    params = exp.grid("B1+DO", "credit-g")[0]
     res.append_record(small, res.make_record(
         "credit-g", "B1+DO", 0, "final", 0, params, {"bacc": 0.9, "loss": 0.3},
         test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu", commit="abc"))

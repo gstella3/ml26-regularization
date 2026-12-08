@@ -5,7 +5,7 @@ from regabl import experiments as exp
 from regabl import results as res
 
 PARAMS = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-3, "units": 64,
-          "dropout": None, "mixup_alpha": None}
+          "numeric": "standard", "dropout": None, "mixup_alpha": None}
 METRICS = {"bacc": 0.8, "loss": 0.4}
 
 
@@ -39,10 +39,10 @@ def test_truncated_line_is_skipped(tmp_path):
     path = res.append_record(tmp_path, record())
     with open(path, "a") as handle:
         handle.write('{"schema": 1, "data')  # interrupted write
-    res.append_record(tmp_path, record(lr=0.1))
+    res.append_record(tmp_path, record(lr=0.01))
     with pytest.warns(UserWarning):
         rows = res.read_records(path)
-    assert [r["params"]["lr"] for r in rows] == [0.03, 0.1]
+    assert [r["params"]["lr"] for r in rows] == [0.03, 0.01]
 
 
 @pytest.mark.parametrize("config, params", [
@@ -83,6 +83,16 @@ def test_design_can_change_without_touching_results(tmp_path, monkeypatch):
     # runs saved before the change are still recognised
     assert res.run_key("search", 100, {**PARAMS, "cutmix_alpha": None}) in old_keys
     assert set(res.load_all(tmp_path)["config"]) == {"B1", "B1+CM"}
+
+
+def test_rows_saved_before_a_parameter_existed(tmp_path):
+    old = record()
+    old["params"] = {k: v for k, v in old["params"].items() if k != "numeric"}  # first run
+    path = res.append_record(tmp_path, old)
+    (row,) = res.read_records(path)
+    assert row["params"]["numeric"] == "standard" == exp.PARAM_DEFAULTS["numeric"]
+    assert res.done_keys(tmp_path, "credit-g", "B1", 0) == {res.run_key("search", 100, PARAMS)}
+    assert exp.fits("B1", row["params"], "cnae-9")
 
 
 def test_extra_metrics_are_kept(tmp_path):
@@ -159,10 +169,10 @@ def test_curves(tmp_path):
     res.append_curve(tmp_path, record(), history)
     (row,) = res.read_curves(tmp_path, "credit-g", "B1", 0)
     assert row["val_loss"] == [0.5, 0.4]
-    res.append_curve(tmp_path, record(lr=0.1),
+    res.append_curve(tmp_path, record(lr=0.01),
                      {"val_loss": [0.123456, 0.0000123456, 0.0, float("nan")]})
     rounded = [r for r in res.read_curves(tmp_path, "credit-g", "B1", 0)
-               if r["params"]["lr"] == 0.1]
+               if r["params"]["lr"] == 0.01]
     # 4 significant digits: a small loss is not rounded to zero
     assert rounded[0]["val_loss"] == [0.1235, 1.235e-05, 0.0, None]
     with pytest.raises(ValueError):

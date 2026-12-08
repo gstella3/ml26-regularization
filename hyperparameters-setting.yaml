@@ -1,6 +1,15 @@
 # Hyperparameters of the experiments, with the ranges explored.
 # Generated from the code by scripts/write_hyperparameters.py: do not edit by hand.
 # Design and motivations: docs/proposal.md; choices: docs/decisions.md.
+preprocessing:
+  fitted_on: training set of the fold (training + validation for the final runs)
+  numerical_columns: 'median imputation, then grid: numeric'
+  numeric:
+    standard: standardization (mean 0, standard deviation 1)
+    quantile: quantile transformation to a normal distribution (scikit-learn QuantileTransformer, up to
+      1000 quantiles, no subsampling)
+  categorical_columns: missing values as a category, then one-hot (0/1)
+  constant_columns: removed
 network:
   type: MLP
   hidden_layers: 6
@@ -53,12 +62,92 @@ grid:
   units:
   - 64
   - 256
+  numeric:
+  - standard
   dropout:
   - 0.2
   - 0.5
   mixup_alpha:
   - 0.2
   - 1.0
+grid_datasets:
+- mfeat-factors
+- cnae-9
+dataset_grids:
+  credit-g:
+    replaces:
+      numeric:
+      - standard
+      - quantile
+      dropout:
+      - 0.1
+      - 0.2
+      - 0.5
+      mixup_alpha:
+      - 0.1
+      - 0.2
+      - 1.0
+    excluded:
+    - lr: 0.1
+      momentum: 0.9
+    combinations:
+      B0: 20
+      B0+L2: 60
+      B1: 80
+      B1+DO: 240
+      B1+BN: 80
+      B1+SE: 80
+      B1+SWA: 80
+      B1+MU: 240
+      B0+DO: 60
+      B0+BN: 20
+      B0+SE: 20
+      B0+SWA: 20
+      B0+MU: 60
+      CT: 540
+      CT-DO: 180
+      CT-BN: 540
+      CT-SE: 540
+      CT-SWA: 540
+      CT-MU: 180
+      CT-L2: 180
+  phoneme:
+    replaces:
+      numeric:
+      - standard
+      - quantile
+      dropout:
+      - 0.1
+      - 0.2
+      - 0.5
+      mixup_alpha:
+      - 0.1
+      - 0.2
+      - 1.0
+    excluded:
+    - lr: 0.1
+      momentum: 0.9
+    combinations:
+      B0: 20
+      B0+L2: 60
+      B1: 80
+      B1+DO: 240
+      B1+BN: 80
+      B1+SE: 80
+      B1+SWA: 80
+      B1+MU: 240
+      B0+DO: 60
+      B0+BN: 20
+      B0+SE: 20
+      B0+SWA: 20
+      B0+MU: 60
+      CT: 540
+      CT-DO: 180
+      CT-BN: 540
+      CT-SE: 540
+      CT-SWA: 540
+      CT-MU: 180
+      CT-L2: 180
 configurations:
   B0:
     regularizers: []
@@ -247,6 +336,7 @@ xgboost:
   other_parameters: XGBoost defaults (version in requirements.txt)
   objective: binary:logistic with 2 classes, multi:softprob otherwise
   sample_weight: class weights N / (K * n_c) of the training set
+  numeric: standard on every dataset
   model_selection:
     search_seed: 100
     rerun: 'none: without sampling the result does not depend on the seed'

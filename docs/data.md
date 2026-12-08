@@ -22,14 +22,15 @@ I dataset sono stati scelti conoscendo i risultati del paper.
 
 ## 3. Interfaccia
 
-    load_fold(dataset, fold, final=False) -> FoldData
-    fake_fold(dataset="credit-g", fold=0, final=False) -> FoldData
+    load_fold(dataset, fold, final=False, numeric="standard") -> FoldData
+    fake_fold(dataset="credit-g", fold=0, final=False, numeric="standard") -> FoldData
 
 | Argomento | Valori |
 | --- | --- |
 | `dataset` | `credit-g`, `phoneme`, `mfeat-factors`, `cnae-9` |
 | `fold` | 0-4 |
 | `final` | `False`: training / validazione. `True`: training + validazione / test |
+| `numeric` | trasformazione delle numeriche (`NUMERIC`): `standard` o `quantile` (sezione 4.3) |
 
 | Campo di `FoldData` | Tipo e forma |
 | --- | --- |
@@ -40,7 +41,7 @@ I dataset sono stati scelti conoscendo i risultati del paper.
 | `class_weights` | float32, (K,) |
 | `n_features`, `n_classes` | int |
 
-Il preprocessing di ogni (`dataset`, `fold`, `final`) viene calcolato una volta per processo
+Il preprocessing di ogni (`dataset`, `fold`, `final`, `numeric`) viene calcolato una volta per processo
 e tenuto in memoria; ogni chiamata restituisce copie nuove dei tensori, quindi le modifiche
 sul posto non si propagano. La grid search deve comunque chiamare `load_fold` una volta per
 turno e riusare il risultato (anche per il trasferimento su GPU).
@@ -78,7 +79,11 @@ Le statistiche si calcolano solo su `X_train` (con `final=True`: training + vali
 e si applicano a entrambi gli insiemi.
 
 1. Numeriche: imputazione con la mediana (0 se la colonna è tutta mancante), rimozione
-   delle colonne costanti, standardizzazione (deviazione standard con `ddof=0`).
+   delle colonne costanti, poi secondo `numeric`: standardizzazione (`standard`, deviazione
+   standard con `ddof=0`) oppure trasformazione nei quantili di una normale (`quantile`:
+   `QuantileTransformer` di scikit-learn, al più 1000 quantili, senza sottocampionamento).
+   `numeric` è un parametro della griglia di credit-g e phoneme, scelto sulla validazione
+   ([decisions.md](decisions.md), 08/12); negli altri casi `standard`.
 2. Categoriche: mancanti come categoria `!missing!`, poi one-hot; una categoria non vista
    in addestramento diventa un vettore di zeri; rimozione delle colonne costanti.
    **I valori restano 0/1.**

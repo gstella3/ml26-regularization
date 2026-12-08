@@ -8,6 +8,8 @@ For one (dataset, fold), every configuration of experiments.py:
 The test set is loaded only after every choice of the fold is made. Runs already
 saved are skipped, so an interrupted fold resumes where it stopped.
 """
+import filecmp
+import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -39,8 +41,10 @@ def family_predictors(regs):
     return tuple(sorted(names, key=tr.PREDICTORS.index))
 
 
-def search_plan(configs):
+def search_plan(configs, dataset=None):
     """Search trainings for `configs`, each once: [(regs, params, configurations served)].
+
+    The grids are those of `dataset` (experiments.grid).
 
     Configurations in SEARCH_FROM have no search of their own: they use the runs of
     their parent, which is therefore searched even if it is not in `configs`.
@@ -50,7 +54,7 @@ def search_plan(configs):
     for config in exp.CONFIGS:  # fixed order
         if config in owners:
             regs = training_regs(config)
-            for params in exp.grid(config):
+            for params in exp.grid(config, dataset):
                 plan.setdefault((regs, frozen(params)), (params, []))[1].append(config)
     return [(regs, params, served) for (regs, _), (params, served) in plan.items()]
 
@@ -61,9 +65,17 @@ def is_valid(row):
     return val is not None and val["bacc"] is not None and val["loss"] is not None
 
 
-def _grid_position(config):
-    """Rank in the grid of `config`, used to break exact ties."""
-    position = {frozen(p): i for i, p in enumerate(exp.grid(config))}
+def _dataset_of(rows):
+    """The dataset of `rows`, which all belong to one (None if they do not say)."""
+    found = {r.get("dataset") for r in rows}
+    if len(found) > 1:
+        raise ValueError(f"rows of more than one dataset: {sorted(map(str, found))}")
+    return next(iter(found), None)
+
+
+def _grid_position(config, dataset):
+    """Rank in the grid of `config` on `dataset`, used to break exact ties."""
+    position = {frozen(p): i for i, p in enumerate(exp.grid(config, dataset))}
 
     def rank(params):
         if frozen(params) not in position:
@@ -89,7 +101,7 @@ def top_combinations(rows, config, k=None):
     the grid. Diverged runs are never taken, so fewer than k may be returned.
     """
     k = exp.RERUN_TOP if k is None else k
-    rank = _grid_position(config)
+    rank = _grid_position(config, _dataset_of(rows))
     search = [r for r in rows if r["phase"] == "search" and is_valid(r)]
     search.sort(key=lambda r: order_key(r["val"]["bacc"], r["val"]["loss"], rank(r["params"])))
     return [r["params"] for r in search[:k]]
@@ -103,7 +115,7 @@ def select_winner(rows, config):
     if each of the top combinations has a diverged run (docs/search.md);
     raises ValueError if a rerun is missing.
     """
-    rank = _grid_position(config)
+    rank = _grid_position(config, _dataset_of(rows))
     seeds = exp.PHASE_SEEDS["search"] + exp.PHASE_SEEDS["rerun"]
     by_run = {(r["seed"], frozen(r["params"])): r for r in rows
               if r["phase"] in ("search", "rerun")}
@@ -131,7 +143,7 @@ def check_saved_rows(root, dataset, fold):
     for config in exp.CONFIGS:
         path = res.result_path(root, dataset, config, fold)
         for row in res.read_records(path):
-            if not exp.fits(config, row["params"]):
+            if not exp.fits(config, row["params"], dataset):
                 raise ValueError(f"{path}: run with {row['params']}, not in the current grid "
                                  f"of {config}: the design changed after these runs, use a "
                                  "new results folder")
@@ -149,8 +161,8 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
              device="cpu", commit=None, log=print):
     """Run (or resume) the whole protocol for one fold; returns a FoldSummary.
 
-    `load(dataset, fold, final)` gives the data (load_fold, or fake_fold for the
-    pilot); `train` is train.train_run (replaced only in tests).
+    `load(dataset, fold, final, numeric)` gives the data (load_fold, or fake_fold for
+    the pilot); `train` is train.train_run (replaced only in tests).
     """
     configs = list(exp.CONFIGS) if configs is None else [c for c in exp.CONFIGS if c in configs]
     commit = res.get_commit() if commit is None else commit
@@ -162,12 +174,22 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
     def needed(config, phase, seed, params):
         return res.run_key(phase, seed, params) not in done[config]
 
-    def fit(regs, params, seed, data, final):
+    loaded = {}
+
+    def data_for(params, final):
+        # one preprocessing per numeric transformation, loaded when first needed
+        key = (params["numeric"], final)
+        if key not in loaded:
+            loaded[key] = load(dataset, fold, final=final, numeric=params["numeric"])
+        return loaded[key]
+
+    def fit(regs, params, seed, final):
         # identical trainings (same regularizers, parameters, seed, data) run once
         key = (regs, frozen(params), seed, final)
         if key not in cache:
-            cache[key] = train(data, regs, params, seed, predictors=family_predictors(regs),
-                               curves=not final, device=device)
+            cache[key] = train(data_for(params, final), regs, params, seed,
+                               predictors=family_predictors(regs), curves=not final,
+                               device=device)
             summary.trained += 1
             uncounted.add(key)
         return cache[key], key
@@ -195,11 +217,10 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
             f"{summary.diverged} diverged, {time.perf_counter() - start:.0f} s")
 
     # 1. search (seed 100), one training for all the configurations that share it
-    data = load(dataset, fold, final=False)
-    for regs, params, served in search_plan(configs):
+    for regs, params, served in search_plan(configs, dataset):
         todo = [c for c in served if needed(c, "search", SEARCH_SEED, params)]
         if todo:
-            trained = fit(regs, params, SEARCH_SEED, data, final=False)
+            trained = fit(regs, params, SEARCH_SEED, final=False)
             for config in todo:
                 save(config, "search", SEARCH_SEED, params, trained)
     cache.clear()
@@ -211,7 +232,7 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
         for params in top_combinations(rows, config):
             for seed in exp.PHASE_SEEDS["rerun"]:
                 if needed(config, "rerun", seed, params):
-                    trained = fit(training_regs(config), params, seed, data, final=False)
+                    trained = fit(training_regs(config), params, seed, final=False)
                     save(config, "rerun", seed, params, trained)
     progress("rerun")
 
@@ -224,18 +245,15 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
                       "each of the best combinations has a diverged rerun")
             log(f"{config}: no winner ({reason}), no final runs")
     cache.clear()
-    del data
+    loaded.clear()
 
     # 4. final runs: training + validation, seeds 0-4, evaluated on the test set
-    final_data = None
     for config, params in summary.winners.items():
         if params is None:
             continue
         for seed in exp.PHASE_SEEDS["final"]:
             if needed(config, "final", seed, params):
-                if final_data is None:
-                    final_data = load(dataset, fold, final=True)
-                trained = fit(training_regs(config), params, seed, final_data, final=True)
+                trained = fit(training_regs(config), params, seed, final=True)
                 save(config, "final", seed, params, trained)
     progress("final")
     return summary
@@ -285,3 +303,33 @@ def claim_root(root, kind, commit=None):
                          "another folder")
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(expected + "\n")
+
+
+def _files(folder):
+    return sorted(p.relative_to(folder) for p in Path(folder).rglob("*") if p.is_file())
+
+
+def copy_runs(source, dest, datasets):
+    """Copy the rows and curves of `datasets` from the real results in `source` to `dest`.
+
+    For a folder in which only the other datasets are run again (docs/decisions.md,
+    08/12): the copied rows keep the commit of the code that wrote them. A dataset
+    already in `dest` is left as it is if its files are the same, otherwise refused.
+    """
+    marker = Path(source) / ROOT_MARKER
+    if not marker.exists() or marker.read_text().split()[:1] != ["real"]:
+        raise ValueError(f"{source} does not hold real results")
+    for dataset in datasets:
+        if not (Path(source) / "raw" / dataset).exists():
+            raise ValueError(f"{source} has no runs of {dataset}")
+        for kind in ("raw", "curves"):
+            src, dst = Path(source) / kind / dataset, Path(dest) / kind / dataset
+            if not src.exists():
+                continue
+            if dst.exists():
+                same = _files(src) == _files(dst) and all(
+                    filecmp.cmp(src / name, dst / name, shallow=False) for name in _files(src))
+                if not same:
+                    raise ValueError(f"{dst} differs from {src}: not overwritten")
+                continue
+            shutil.copytree(src, dst)
