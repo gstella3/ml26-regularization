@@ -4,37 +4,38 @@ import math
 import torch
 from torch import nn
 
-N_HIDDEN = 6  # hidden layers
+N_HIDDEN = 6  # default number of hidden layers; the experiments take it from the grid (layers)
 
 
 def dropout_after(n_hidden=N_HIDDEN):
     """Hidden layers (1-based) followed by Dropout: the even ones, except the last.
 
     Same positions as the authors' network: once per block, never on the input and
-    never right before the output (with 9 layers: 2, 4, 6, 8).
+    never right before the output (with 9 layers: 2, 4, 6, 8). With 2 hidden layers
+    there is no even layer but the last: Dropout goes after the first.
     """
-    return tuple(range(2, n_hidden, 2))
+    return tuple(range(2, n_hidden, 2)) or tuple(range(1, n_hidden))
 
 
-def build_mlp(n_features, n_classes, units, *, batch_norm=False, dropout=None,
-              generator=None):
-    """MLP with N_HIDDEN hidden layers: Linear -> [BatchNorm] -> ReLU -> [Dropout].
+def build_mlp(n_features, n_classes, units, *, layers=N_HIDDEN, batch_norm=False,
+              dropout=None, generator=None):
+    """MLP with `layers` hidden layers: Linear -> [BatchNorm] -> ReLU -> [Dropout].
 
     BatchNorm and Dropout are added only if requested. The output layer gives logits
     (the softmax is in the loss). The weights are drawn from `generator`, so with the
     same generator state the Linear layers start equal, whatever BN and Dropout.
     """
-    layers, width = [], n_features
-    for layer in range(1, N_HIDDEN + 1):
-        layers.append(nn.Linear(width, units))
+    modules, width = [], n_features
+    for layer in range(1, layers + 1):
+        modules.append(nn.Linear(width, units))
         if batch_norm:
-            layers.append(nn.BatchNorm1d(units))
-        layers.append(nn.ReLU())
-        if dropout is not None and layer in dropout_after():
-            layers.append(nn.Dropout(dropout))
+            modules.append(nn.BatchNorm1d(units))
+        modules.append(nn.ReLU())
+        if dropout is not None and layer in dropout_after(layers):
+            modules.append(nn.Dropout(dropout))
         width = units
-    layers.append(nn.Linear(width, n_classes))
-    model = nn.Sequential(*layers)
+    modules.append(nn.Linear(width, n_classes))
+    model = nn.Sequential(*modules)
     init_weights(model, generator)
     return model
 

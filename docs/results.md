@@ -133,8 +133,8 @@ versione di PyTorch nella riga, aggiunta di un regolarizzatore e metriche
 extra.
 
 `tests/test_experiments.py` controlla il disegno contro `proposal.md`: combinazioni per
-configurazione, totale di 28.640 addestramenti (20.960 condividendo quelli che differiscono
-solo per SE e SWA), le griglie di credit-g e phoneme (35.880 addestramenti in tutto), validità e ordine delle griglie, regole di `weight_decay`, valori fuori
+configurazione e totali di addestramenti (proposta e griglie attuali, [decisions.md](decisions.md)),
+validità e ordine delle griglie, regole di `weight_decay`, valori fuori
 griglia, errore chiaro per un parametro senza valori in `GRID`, riuso delle ricerche,
 `same_training`.
 

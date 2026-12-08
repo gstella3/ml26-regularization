@@ -11,6 +11,14 @@ def kinds(model):
 def test_dropout_positions_follow_the_authors():
     assert dropout_after(9) == (2, 4, 6, 8)  # the authors' network
     assert dropout_after(N_HIDDEN) == (2, 4)
+    assert dropout_after(3) == (2,)
+    assert dropout_after(2) == (1,)  # no even layer but the last: after the first
+
+
+def test_number_of_hidden_layers():
+    model = build_mlp(20, 3, 64, layers=2, batch_norm=True, dropout=0.5)
+    assert kinds(model) == ["Linear", "BatchNorm1d", "ReLU", "Dropout",
+                            "Linear", "BatchNorm1d", "ReLU", "Linear"]
 
 
 def test_layers_in_order():

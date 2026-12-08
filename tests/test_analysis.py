@@ -292,9 +292,9 @@ def test_chosen_values(fake):
         count=("count", "sum"), n=("n_winners", "first"))
     assert (sums["count"] == sums["n"]).all()
     assert set(chosen[chosen.config == "B0"]["parameter"]) == {"lr", "momentum", "units",
-                                                               "numeric"}
+                                                               "layers", "numeric"}
     assert set(chosen[(chosen.config == "B0") & (chosen.dataset == "cnae-9")]["parameter"]) == {
-        "lr", "momentum", "units"}
+        "lr", "momentum", "units", "layers"}
     assert set(chosen[chosen.config == "XGB"]["parameter"]) == set(xgb.GRID)
     b1 = wins[(wins.config == "B1") & (wins.dataset == "credit-g")]
     row = get(chosen, dataset="credit-g", config="B1", parameter="lr", value=0.01)
@@ -304,7 +304,8 @@ def test_chosen_values(fake):
     wide = set(exp.DATASET_GRIDS["credit-g"]["dropout"])
     assert set(rate[rate.dataset == "cnae-9"]["value"]) == set(exp.GRID["dropout"])
     assert set(rate[rate.dataset == "credit-g"]["value"]) == wide
-    assert set(rate[rate.dataset == "all"]["value"]) == wide  # every value of every grid
+    every = set(exp.GRID["dropout"]).union(*(g["dropout"] for g in exp.DATASET_GRIDS.values()))
+    assert set(rate[rate.dataset == "all"]["value"]) == every  # every value of every grid
 
 
 def test_grid_boundary_only_for_parameters_with_three_values(fake):
@@ -317,11 +318,15 @@ def test_grid_boundary_only_for_parameters_with_three_values(fake):
     assert params["credit-g", "CT"] == {"lr", "weight_decay", "dropout", "mixup_alpha"}
     assert params["all", "CT"] == params["credit-g", "CT"]
     row = get(bound, dataset="all", config="B1", parameter="weight_decay")
-    assert (row["low"], row["high"]) == (0.0, 0.01)
+    # the highest weight decay differs between datasets (credit-g 0.03): no common value
+    assert row["low"] == 0.0 and math.isnan(row["high"])
     assert (bound["at_low"] + bound["at_high"] <= bound["n_winners"]).all()
     wins = fake.tables["winners"]
     b1 = wins[(wins.config == "B1") & wins.winner]
     assert row["at_low"] == (b1["weight_decay"] == 0.0).sum()
+    row = get(bound, dataset="all", config="B1", parameter="lr")
+    assert (row["low"], row["high"]) == (0.01, 0.1)
+    assert row["at_high"] == (b1["lr"] == 0.1).sum()
     assert get(bound, dataset="all", config="CT", parameter="dropout")["n_winners"] == len(
         wins[(wins.config == "CT") & wins.winner & wins.dataset.isin(list(exp.DATASET_GRIDS))])
     assert get(bound, dataset="credit-g", config="B1+BN", parameter="lr")["n_winners"] == 4
@@ -378,8 +383,8 @@ def test_a_missing_search_run_stops_the_analysis(small):
     fr.rewrite(small, "credit-g", "B1", 0, lambda r: not (r["phase"] == "search"
                                                          and r["params"] == first))
     found = problems(small)
-    assert "credit-g/B1/fold0: 1 of 80 search runs missing" in found
-    assert "credit-g/B0/fold0: 1 of 20 search runs missing" in found
+    assert "credit-g/B1/fold0: 1 of 200 search runs missing" in found
+    assert "credit-g/B0/fold0: 1 of 40 search runs missing" in found
 
 
 def test_a_missing_xgboost_run_stops_the_analysis(small):

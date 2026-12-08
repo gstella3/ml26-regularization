@@ -108,31 +108,35 @@ def check_b0grid():
         runs = [tr.train_run(data, frozenset(), params, s, curves=False) for s in seeds]
         cells = ["D" if r.diverged else f"{r.metrics['last']['eval']['bacc'] * 100:.0f}"
                  for r in runs]
-        print(f"lr={params['lr']:<4} mom={params['momentum']} units={params['units']:<3}: "
-              + " ".join(cells))
+        print(f"lr={params['lr']:<4} mom={params['momentum']} units={params['units']:<3} "
+              f"layers={params['layers']}: " + " ".join(cells))
 
 
 def one_fold_trainings(dataset):
-    """(training regularizers, units, phase) of every training of one fold of `dataset`.
+    """(training regularizers, (units, layers), phase, weight) of every training of one fold.
 
     Searches are shared between configurations with the same training (with the grids
-    of experiments.py); reruns and finals use the winner, whose units are unknown: both
-    sizes count half.
+    of experiments.py); reruns and finals use the winner, whose units and layers are
+    unknown: every network size counts the same.
     """
     searches = {(exp.CONFIGS[c][0] - exp.PREDICTOR_ONLY, tuple(sorted(p.items())))
                 for c in exp.CONFIGS for p in exp.grid(c, dataset)}
-    jobs = [(regs, dict(p)["units"], "search", 1.0) for regs, p in searches]
+    jobs = [(regs, (dict(p)["units"], dict(p)["layers"]), "search", 1.0)
+            for regs, p in searches]
+    sizes = [(units, layers) for units in exp.GRID["units"] for layers in exp.GRID["layers"]]
     for config in exp.CONFIGS:
         regs = exp.CONFIGS[config][0] - exp.PREDICTOR_ONLY
-        for units in exp.GRID["units"]:
-            jobs.append((regs, units, "rerun", exp.RERUN_TOP * len(exp.PHASE_SEEDS["rerun"]) / 2))
-            jobs.append((regs, units, "final", len(exp.PHASE_SEEDS["final"]) / 2))
+        for size in sizes:
+            jobs.append((regs, size, "rerun",
+                         exp.RERUN_TOP * len(exp.PHASE_SEEDS["rerun"]) / len(sizes)))
+            jobs.append((regs, size, "final", len(exp.PHASE_SEEDS["final"]) / len(sizes)))
     return jobs
 
 
-def params_for(regs, units):
+def params_for(regs, size):
+    units, layers = size
     return {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-4, "units": units,
-            "dropout": 0.2 if "DO" in regs else None,
+            "layers": layers, "dropout": 0.2 if "DO" in regs else None,
             "mixup_alpha": 0.2 if "MU" in regs else None}
 
 
@@ -142,20 +146,20 @@ def check_timing():
     n_runs = {dataset: sum(weight for *_, weight in found) for dataset, found in jobs.items()}
     print("trainings per fold: " + ", ".join(f"{d} {n:.0f}" for d, n in n_runs.items())
           + f"; in all: {sum(n_runs.values()) * N_FOLDS:.0f}")
-    kinds = sorted({(regs, units) for found in jobs.values() for regs, units, *_ in found},
+    kinds = sorted({(regs, size) for found in jobs.values() for regs, size, *_ in found},
                    key=lambda k: (sorted(k[0]), k[1]))
     total = 0.0
     for dataset in DATASETS:
         data = fake_fold(dataset, 0)
         final = fake_fold(dataset, 0, final=True)
         seconds = {}
-        for regs, units in kinds:
-            run = tr.train_run(data, regs | exp.PREDICTOR_ONLY, params_for(regs, units), 100,
+        for regs, size in kinds:
+            run = tr.train_run(data, regs | exp.PREDICTOR_ONLY, params_for(regs, size), 100,
                                predictors=tr.PREDICTORS, curves=True)
-            seconds[regs, units] = run.seconds
+            seconds[regs, size] = run.seconds
         ratio = len(final.X_train) / len(data.X_train)  # finals train on more examples
-        fold = sum(weight * seconds[regs, units] * (ratio if phase == "final" else 1.0)
-                   for regs, units, phase, weight in jobs[dataset])
+        fold = sum(weight * seconds[regs, size] * (ratio if phase == "final" else 1.0)
+                   for regs, size, phase, weight in jobs[dataset])
         steps = tr.EPOCHS * -(-len(data.X_train) // tr.BATCH_SIZE)
         per_step = np.mean(list(seconds.values())) / steps * 1000
         print(f"{dataset:14} {steps:5d} steps/run, {min(seconds.values()):5.2f}-"

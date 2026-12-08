@@ -4,7 +4,7 @@ import torch
 from regabl import experiments as exp
 from regabl import results as res
 
-PARAMS = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-3, "units": 64,
+PARAMS = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-3, "units": 64, "layers": 6,
           "numeric": "standard", "dropout": None, "mixup_alpha": None}
 METRICS = {"bacc": 0.8, "loss": 0.4}
 

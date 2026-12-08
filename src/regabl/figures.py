@@ -1,12 +1,12 @@
 """Tables and figures from the analysis. Text is in English (the poster language).
 
 Everything is built from the tables of analysis.analyze() and from the saved curves.
-Figures are saved as PNG and PDF (vector, for printing). Colors: blue = ours, gray =
-paper; orange is the second series in the curves (always also told apart by labels). In the
-effects matrix, blue/orange mean better/worse than B0 instead.
-Matplotlib's Figure is used directly, so no display is needed. make_all writes every
-table and figure in one folder. plot_effects, plot_xgb and plot_agreement show part of
-plot_overview, one figure each: make_all does not write them.
+Figures are saved as PNG and PDF (vector, for printing). Colors: in the learning curves
+gray is the baseline B0 and blue/orange the two best configurations on validation (also
+told apart by labels); in the effects matrix blue/orange mean better/worse than B0.
+Matplotlib's Figure is used directly, so no display is needed. make_all writes, in one
+folder, the tables, the effects matrix and the learning curves (B0 and the two best
+configurations on validation).
 """
 import math
 import warnings
@@ -14,7 +14,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -29,7 +28,9 @@ from regabl.data import DATASETS
 
 OURS, PAPER, ORANGE = "#257de0", "#8a8a8a", "#f47230"
 INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
-CURVE_CONFIGS = ("B1", "CT")
+# learning curves of each dataset: the baseline and the best configurations on validation
+CURVE_REFERENCE = "B0"
+N_BEST_CURVES = 2
 RESTARTS = tr.SNAPSHOT_EPOCHS[:-1]  # end of the first two cosine cycles (epochs)
 # Reference rows of the main table: the paper's Table 2 (one split).
 PAPER_ROWS = {"Paper: MLP": "MLP", "Paper: XGBoost": "XGBoost",
@@ -139,55 +140,9 @@ def table_markdown(table, note=None):
 
 # --------------------------------------------------------------- effects
 
-def _interval(ax, x, mean, lo, hi, color, marker):
-    """A point with its interval; only the point if there is no interval."""
-    if mean is None or math.isnan(mean):
-        return
-    if math.isnan(lo) or math.isnan(hi):
-        ax.plot([x], [mean], color=color, marker=marker, markersize=7, linestyle="", zorder=3)
-        return
-    ax.errorbar([x], [mean], yerr=[[mean - lo], [hi - mean]], color=color, marker=marker,
-                markersize=7, linewidth=1.8, capsize=3, zorder=3)
-
-
 def _row(rows, dataset, label):
     found = rows[(rows["dataset"] == dataset) & (rows["label"] == label)]
     return found.iloc[0] if len(found) else None
-
-
-def plot_effects(comp, path, group="single", datasets=None):
-    """One panel per dataset: effect of each regularizer, ours (95% interval) and,
-    for group 'single', the paper's (± 2 s.e. of the difference), with the three
-    effects of H1 shaded."""
-    rows = comp[comp["group"] == group]
-    labels = list(dict.fromkeys(rows["label"]))
-    datasets = _datasets(rows, datasets)
-    with_paper = group == "single"
-    fig = Figure(figsize=(4.2 * len(datasets), 3.8), layout="constrained")
-    for ax, dataset in zip(fig.subplots(1, len(datasets), squeeze=False)[0], datasets):
-        _style(ax)
-        ax.axhline(0, color=MUTED, linewidth=1)
-        for i, label in enumerate(labels):
-            row = _row(rows, dataset, label)
-            if with_paper:
-                effect = paper.TABLE11_EFFECTS[dataset][label]
-                half = 2 * paper.SE_DIFFERENCE[dataset]
-                _interval(ax, i - 0.15, effect, effect - half, effect + half, PAPER, "s")
-                if (dataset, label) in an.H1_EFFECTS:
-                    ax.axvspan(i - 0.4, i + 0.4, color="#f1f1f1", zorder=0)
-            if row is not None:
-                _interval(ax, i + (0.15 if with_paper else 0), row["diff"], row["lo"],
-                          row["hi"], OURS, "o")
-        ax.set_xticks(range(len(labels)), labels)
-        ax.set_xlim(-0.6, len(labels) - 0.4)
-        ax.set_title(dataset, fontsize=12, color=INK)
-        if ax.get_subplotspec().is_first_col():
-            ax.set_ylabel("effect on balanced accuracy (points)", fontsize=10, color=INK)
-    handles = [Line2D([], [], color=OURS, marker="o", label="ours (95% interval)")]
-    if with_paper:
-        handles.append(Line2D([], [], color=PAPER, marker="s", label="paper (± 2 s.e.)"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=10)
-    return _save(fig, path)
 
 
 MATRIX_CLIP = 10  # points: the color saturates beyond +-10 (the numbers are printed)
@@ -260,107 +215,6 @@ def plot_matrix(comp, hyp, path, n_folds, datasets=None):
     return _save(fig, path)
 
 
-def plot_cocktail(comp, path, datasets=None):
-    """Top: cocktail gain over B0 (paper 13 regularizers, ours 6). Bottom: change when
-    one component is removed from our cocktail (exploratory: no margin drawn), with
-    how often the paper's search picks it."""
-    loo = comp[comp["group"] == "loo"]
-    gains = comp[comp["group"] == "cocktail"]
-    labels = list(dict.fromkeys(loo["label"]))
-    datasets = _datasets(loo, datasets)
-    n = len(datasets)
-    fig = Figure(figsize=(4.2 * n, 6.6), layout="constrained")
-    axes = fig.subplots(2, n, squeeze=False, height_ratios=[1, 2.6])
-    for col, dataset in enumerate(datasets):
-        top, bottom = axes[0][col], axes[1][col]
-        effect = paper.TABLE11_EFFECTS[dataset]["COCKTAIL"]
-        half = 2 * paper.SE_DIFFERENCE[dataset]
-        _style(top)
-        top.axhline(0, color=MUTED, linewidth=1)
-        _interval(top, 0, effect, effect - half, effect + half, PAPER, "s")
-        row = _row(gains, dataset, "CT vs B0")
-        if row is not None:
-            _interval(top, 1, row["diff"], row["lo"], row["hi"], OURS, "o")
-        top.set_xticks([0, 1], ["paper (13)", "ours (6)"])
-        top.set_xlim(-0.6, 1.6)
-        top.set_title(dataset, fontsize=12, color=INK)
-        if col == 0:
-            top.set_ylabel("cocktail gain over B0 (points)", fontsize=10, color=INK)
-        _style(bottom)
-        bottom.axvline(0, color=MUTED, linewidth=1)
-        for i, label in enumerate(labels):
-            r = _row(loo, dataset, label)
-            if r is None or math.isnan(r["diff"]):
-                continue
-            if math.isnan(r["lo"]):
-                bottom.plot([r["diff"]], [i], color=OURS, marker="o", markersize=7, zorder=3)
-            else:
-                bottom.errorbar([r["diff"]], [i], xerr=[[r["diff"] - r["lo"]], [r["hi"] - r["diff"]]],
-                                color=OURS, marker="o", markersize=7, linewidth=1.8, capsize=3,
-                                zorder=3)
-        names = []
-        for label in labels:
-            freq = paper.SELECTION_FREQUENCY.get("WD" if label == "L2" else label)
-            names.append(label + (f"  (paper {freq:g}%)" if freq else ""))
-        bottom.set_yticks(range(len(labels)), names if col == 0 else [""] * len(labels))
-        bottom.set_ylim(len(labels) - 0.5, -0.5)
-        bottom.set_xlabel("change when removed (points)", fontsize=10, color=INK)
-    handles = [Line2D([], [], color=OURS, marker="o", label="ours (95% interval)"),
-               Line2D([], [], color=PAPER, marker="s", label="paper (± 2 s.e.)")]
-    fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=10)
-    return _save(fig, path)
-
-
-def plot_xgb(comp, path, datasets=None):
-    """One panel per dataset: CT - XGB and B1 - XGB on the same folds (95% interval).
-    Next to CT - XGB, in gray, MLP + cocktail - XGBoost of the paper's Table 2 (one
-    split, 13 regularizers, ± 2 s.e. of the difference): a qualitative reference."""
-    rows = comp[comp["group"] == "xgb"]
-    datasets = _datasets(rows, datasets)
-    fig = Figure(figsize=(3.2 * len(datasets), 3.8), layout="constrained")
-    for ax, dataset in zip(fig.subplots(1, len(datasets), squeeze=False)[0], datasets):
-        _style(ax)
-        ax.axhline(0, color=MUTED, linewidth=1)
-        effect = paper.TABLE2[dataset]["MLP+cocktail"] - paper.TABLE2[dataset]["XGBoost"]
-        half = 2 * paper.SE_DIFFERENCE[dataset]
-        _interval(ax, -0.15, effect, effect - half, effect + half, PAPER, "s")
-        for x, label in ((0.15, "CT vs XGB"), (1, "B1 vs XGB")):
-            row = _row(rows, dataset, label)
-            if row is not None:
-                _interval(ax, x, row["diff"], row["lo"], row["hi"], OURS, "o")
-        ax.set_xticks([0, 1], ["CT − XGB", "B1 − XGB"])
-        ax.set_xlim(-0.6, 1.6)
-        ax.set_title(dataset, fontsize=12, color=INK)
-        if ax.get_subplotspec().is_first_col():
-            ax.set_ylabel("difference in balanced accuracy (points)", fontsize=10, color=INK)
-    handles = [Line2D([], [], color=OURS, marker="o", label="ours, same folds (95% interval)"),
-               Line2D([], [], color=PAPER, marker="s",
-                      label="paper: MLP + cocktail (13) − XGBoost (± 2 s.e.)")]
-    fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=10)
-    return _save(fig, path)
-
-
-def plot_agreement(paper_comp, path):
-    """Our effect against the paper's, one marker shape per dataset, y = x line."""
-    fig = Figure(figsize=(5.2, 5.0), layout="constrained")
-    ax = fig.subplots()
-    _style(ax)
-    values = paper_comp[["ours", "paper"]].to_numpy(dtype=float)
-    lim = max(np.nanmax(np.abs(values)) * 1.1 if np.isfinite(values).any() else 0, 1)
-    ax.plot([-lim, lim], [-lim, lim], color=MUTED, linewidth=1, linestyle="--")
-    for dataset, marker in zip(DATASETS, ("o", "s", "^", "D")):
-        rows = paper_comp[paper_comp["dataset"] == dataset]
-        if len(rows):
-            ax.scatter(rows["paper"], rows["ours"], color=OURS, marker=marker, s=46,
-                       label=dataset, zorder=3)
-    ax.set_xlim(-lim, lim)
-    ax.set_ylim(-lim, lim)
-    ax.set_xlabel("effect in the paper (points)", fontsize=10, color=INK)
-    ax.set_ylabel("our effect (points)", fontsize=10, color=INK)
-    ax.legend(frameon=False, fontsize=10)
-    return _save(fig, path)
-
-
 # ---------------------------------------------------------------- curves
 
 def _winner(wins, dataset, config, fold):
@@ -406,16 +260,35 @@ def curve_stats(root, dataset, config, folds, wins):
     return stats, float(np.mean(finals)), len(rows), len(finals)
 
 
-def plot_curves(root, dataset, folds, path, wins, configs=CURVE_CONFIGS):
-    """Loss and balanced accuracy per epoch of the winners in one fold or in each of
-    `folds`, training (solid) and validation (dashed): mean ± sd over their selection
-    runs (4 seeds per fold); restarts dotted."""
-    colors = dict(zip(configs, (OURS, ORANGE)))
-    fig = Figure(figsize=(9.6, 3.8), layout="constrained")
+def best_on_validation(summary, dataset, n=N_BEST_CURVES, exclude=(CURVE_REFERENCE,)):
+    """The `n` MLP configurations of `dataset` with the highest validation balanced accuracy
+    of their winners, mean over the analysed folds (summary 'val_bacc': selection runs,
+    trained on the training set only; the test is never used). Only configurations with a
+    winner in every fold; ties (to 10 decimals) go to the earlier configuration of CONFIGS.
+    Returns a list of (config, val_bacc in points)."""
+    rows = summary[(summary["dataset"] == dataset) & (summary["model"] == "MLP")
+                   & (summary["folds_without_winner"] == 0) & summary["val_bacc"].notna()
+                   & ~summary["config"].isin(exclude)]
+    rows = rows.assign(key=rows["val_bacc"].round(10),
+                       order=rows["config"].map(list(an.CONFIGS).index))
+    rows = rows.sort_values(["key", "order"], ascending=[False, True]).head(n)
+    return list(zip(rows["config"], rows["val_bacc"]))
+
+
+def plot_curves(root, dataset, folds, path, wins, configs, labels=None, note=""):
+    """Loss and balanced accuracy per epoch of the winners of `configs` (at most 3: gray,
+    blue, orange) in one fold or in each of `folds`, training (solid) and validation
+    (dashed): mean ± sd over their selection runs (4 seeds per fold); restarts dotted.
+    `labels`: config -> legend text; `note`: added to the title."""
+    if len(configs) > 3:
+        raise ValueError("at most 3 configurations")
+    labels = labels or {}
+    colors = dict(zip(configs, (PAPER, OURS, ORANGE)))
+    fig = Figure(figsize=(9.6, 4.4), layout="constrained")
     axes = fig.subplots(1, 2)
     for ax, title in zip(axes, ("weighted cross-entropy", "balanced accuracy")):
         _style(ax)
-        ax.set_title(f"{dataset}, {_fold_label(folds)}: {title}", fontsize=11, color=INK)
+        ax.set_title(title, fontsize=11, color=INK)
         ax.set_xlabel("epoch", fontsize=10, color=INK)
         for x in RESTARTS:
             ax.axvline(x, color=MUTED, linewidth=0.8, linestyle=":")
@@ -426,7 +299,8 @@ def plot_curves(root, dataset, folds, path, wins, configs=CURVE_CONFIGS):
             warnings.warn(f"no curves for {dataset}/{config}, {_fold_label(folds)}")
             continue
         curves, final_val, _, n_folds = stats
-        found.append(config if n_folds == n_all else f"{config} ({n_folds}/{n_all} folds)")
+        label = labels.get(config, config)
+        found.append((config, label if n_folds == n_all else f"{label} ({n_folds}/{n_all} folds)"))
         for ax, metric in zip(axes, ("loss", "bacc")):
             for split, style in (("train", "-"), ("val", "--")):
                 mean, sd = curves[f"{split}_{metric}"]
@@ -441,291 +315,38 @@ def plot_curves(root, dataset, folds, path, wins, configs=CURVE_CONFIGS):
                            zorder=4)
     if not found:
         raise ValueError(f"no curves at all for {dataset}, {_fold_label(folds)}")
-    handles = [Line2D([], [], color=colors[c.split()[0]], linewidth=2, label=c) for c in found]
+    handles = [Line2D([], [], color=colors[c], linewidth=2, label=label) for c, label in found]
     handles += [Line2D([], [], color=INK, linestyle="-", label="training"),
                 Line2D([], [], color=INK, linestyle="--", label="validation"),
                 Line2D([], [], color=MUTED, marker="D", linestyle="",
                        label="final predictor (val)")]
-    fig.legend(handles=handles, loc="outside lower center", ncol=5, frameon=False, fontsize=10)
+    fig.legend(handles=handles, loc="outside lower center", ncol=3, frameon=False, fontsize=10)
+    fig.suptitle(f"{dataset}, {_fold_label(folds)}: winners, mean ± sd over their selection "
+                 f"runs (seeds 100-103); restarts dotted{note}", fontsize=11, color=INK)
     return _save(fig, path)
 
 
-# ------------------------------------------------------- compact overviews
-
-OVERVIEW_REGS = ("L2", "DO", "BN", "SE", "SWA", "MU")
-OVERVIEW_NAMES = {"L2": "L2 (weight decay)", "DO": "Dropout", "BN": "Batch norm",
-                  "SE": "Snapshot ens.", "SWA": "SWA", "MU": "Mix-Up"}
-# (group of analysis.pairs(), column title): each regularizer added to B0, added to B1,
-# and its contribution inside the cocktail
-OVERVIEW_CONTEXTS = (("single", "added to B0"), ("vs_B1", "added to B1"), ("loo", "inside CT"))
-# whole-model comparisons: (group, label, row title, subtitle)
-OVERVIEW_MODELS = (("baseline", "B1 vs B0", "B1 − B0", "L2 tuned (λ ≥ 0)"),
-                   ("cocktail", "CT vs B0", "CT − B0", "cocktail vs plain"),
-                   ("cocktail", "CT vs B1", "CT − B1", "cocktail vs L2 only"),
-                   ("xgb", "CT vs XGB", "CT − XGB", "cocktail vs XGBoost"),
-                   ("xgb", "B1 vs XGB", "B1 − XGB", "L2 only vs XGBoost"))
-
-
-def _overview_cell(ax, x, y, width, values, paper_value, tag, colors, note=None, big=11):
-    """One cell of plot_overview: difference, 95% interval, paper value, H1/H2 tag."""
-    cmap, norm = colors
-    value, lo, hi = values
-    known = value is not None and not math.isnan(value)
-    color = cmap(norm(np.clip(value, -MATRIX_CLIP, MATRIX_CLIP))) if known else "#f2f2f2"
-    ax.add_patch(Rectangle((x + 0.03, y + 0.04), width - 0.06, 0.92, facecolor=color,
-                           edgecolor=INK if tag else "none", linewidth=1.5 if tag else 0))
-    dark = known and abs(value) > 0.7 * MATRIX_CLIP
-    ink, muted = ("white", "white") if dark else (INK, MUTED)
-    center = x + width / 2
-    if tag:
-        ax.text(x + 0.08, y + 0.15, tag, ha="left", va="center", fontsize=6.5, color=ink,
-                fontweight="bold")
-    if not known:
-        ax.text(center, y + 0.5, note or "n/a", ha="center", va="center", fontsize=7.5,
-                color=MUTED)
-        return
-    ax.text(center, y + (0.4 if tag else 0.36), _signed(value), ha="center", va="center",
-            fontsize=big, color=ink)
-    if lo is not None and not math.isnan(lo):
-        ax.text(center, y + 0.63, f"[{_signed(lo)}, {_signed(hi)}]", ha="center",
-                va="center", fontsize=6.8, color=ink)
-    if paper_value is not None:
-        ax.text(center, y + 0.84, f"paper {_signed(paper_value)}", ha="center", va="center",
-                fontsize=6.8, color=muted)
-
-
-def plot_overview(comp, hyp, path, datasets=None):
-    """Every comparison of the analysis in one matrix. Top: each regularizer X added to
-    B0, added to B1, and inside the cocktail as CT − (CT without X), the opposite sign
-    of the leave-one-out figure, so that blue always means "X helps". Bottom: the
-    whole-model comparisons. Paper values where the paper has one (Table 11, Table 2);
-    H1 and H2 framed with their outcome; the other cells are exploratory."""
-    colors = (LinearSegmentedColormap.from_list("effect", [ORANGE, "white", OURS]),
-              TwoSlopeNorm(vmin=-MATRIX_CLIP, vcenter=0, vmax=MATRIX_CLIP))
-    outcomes = {(r["dataset"], r["comparison"]): f"{r['hypothesis']}: {r['outcome']}"
-                for _, r in hyp.iterrows()}
-    datasets = _datasets(comp, datasets)
-    step = 3.25  # columns of one dataset, plus the gap to the next
-    width = len(datasets) * step - 0.25
-    bottom = len(OVERVIEW_REGS) + 0.8
-    height = bottom + len(OVERVIEW_MODELS)
-    fig = Figure(figsize=(1.9 + 1.12 * width, 1.0 + 0.62 * height), layout="constrained")
-    ax = fig.subplots()
-    ax.set_xlim(-2.0, width)
-    ax.set_ylim(height + 0.05, -1.0)
-    ax.axis("off")
-    for j, dataset in enumerate(datasets):
-        x0 = j * step
-        ax.text(x0 + 1.5, -0.62, dataset, ha="center", va="center", fontsize=11, color=INK)
-        for k, (group, title) in enumerate(OVERVIEW_CONTEXTS):
-            ax.text(x0 + k + 0.5, -0.2, title, ha="center", va="center", fontsize=7.5,
-                    color=MUTED)
-            for i, reg in enumerate(OVERVIEW_REGS):
-                label = "WD" if (group == "single" and reg == "L2") else reg
-                row = _row(comp[comp["group"] == group], dataset, label)
-                if row is None:  # B1 already tunes L2
-                    _overview_cell(ax, x0 + k, i, 1, (None, None, None), None, None, colors,
-                                   note="in B1" if group == "vs_B1" else None)
-                    continue
-                values = (row["diff"], row["lo"], row["hi"])
-                if group == "loo":  # (CT − X) − CT  ->  CT − (CT − X)
-                    values = (-row["diff"], -row["hi"], -row["lo"])
-                single = group == "single"
-                effect = paper.TABLE11_EFFECTS[dataset][label] if single else None
-                tag = outcomes.get((dataset, f"B0+{label} - B0")) if single else None
-                _overview_cell(ax, x0 + k, i, 1, values, effect, tag, colors)
-        for i, (group, label, _, _) in enumerate(OVERVIEW_MODELS):
-            row = _row(comp[comp["group"] == group], dataset, label)
-            effect = tag = None
-            if label == "CT vs B0":
-                effect = paper.TABLE11_EFFECTS[dataset]["COCKTAIL"]
-                tag = outcomes.get((dataset, "CT - B0"))
-            elif label == "CT vs XGB":
-                effect = paper.TABLE2[dataset]["MLP+cocktail"] - paper.TABLE2[dataset]["XGBoost"]
-            values = (None, None, None) if row is None else (row["diff"], row["lo"], row["hi"])
-            _overview_cell(ax, x0, bottom + i, 3, values, effect, tag, colors, big=12)
-    for i, reg in enumerate(OVERVIEW_REGS):
-        ax.text(-0.08, i + 0.5, OVERVIEW_NAMES[reg], ha="right", va="center", fontsize=9.5,
-                color=INK)
-    for i, (_, _, title, subtitle) in enumerate(OVERVIEW_MODELS):
-        ax.text(-0.08, bottom + i + 0.38, title, ha="right", va="center", fontsize=9.5,
-                color=INK)
-        ax.text(-0.08, bottom + i + 0.66, subtitle, ha="right", va="center", fontsize=7,
-                color=MUTED)
-    ax.plot([-1.9, width], [bottom - 0.4] * 2, color=MUTED, linewidth=0.8)
-    fig.text(0.5, 0, "Test balanced accuracy, difference in points (mean over the folds) and "
-             "95% interval (Nadeau-Bengio). Blue: the first model / the regularizer helps; "
-             f"orange: it hurts (color capped at ±{MATRIX_CLIP}).\n'inside CT' = CT − (CT "
-             "without X); the leave-one-out figure shows the opposite sign. Paper: Table 11 "
-             "(effect on the plain MLP; its cocktail has 13 regularizers, ours 6) and Table 2 "
-             "(one split).\nFramed: H1 and H2 with their outcome (margin "
-             f"±{an.MARGIN:g}); every other cell is exploratory, without a verdict.",
-             ha="center", va="top", fontsize=8, color=MUTED)
-    return _save(fig, path)
-
-
-SCORE_ROWS = ("B0", "B1", "CT", "XGB",
-              "B0+L2", "B0+DO", "B0+BN", "B0+SE", "B0+SWA", "B0+MU",
-              "B1+DO", "B1+BN", "B1+SE", "B1+SWA", "B1+MU",
-              "CT-L2", "CT-DO", "CT-BN", "CT-SE", "CT-SWA", "CT-MU")
-SCORE_BREAKS = (4, 10, 15, 21)  # a line after these rows
-
-
-def plot_scores(summary, path, datasets=None):
-    """Test balanced accuracy of every configuration (mean ± sd between folds), one panel
-    per dataset, with the paper's value of the same row in gray (Table 2, plus the
-    effect of Table 11 for B0+X) and the paper's three reference models. The x range
-    follows our values: a paper value far outside it is drawn at the edge, with its
-    number."""
-    datasets = _datasets(summary, datasets)
-    refs = [(f"paper: {name[len('Paper: '):]}", key) for name, key in PAPER_ROWS.items()]
-    labels = [*SCORE_ROWS, *(name for name, _ in refs)]
-    fig = Figure(figsize=(3.6 * len(datasets) + 1.2, 8.6), layout="constrained")
-    axes = fig.subplots(1, len(datasets), sharey=True, squeeze=False)[0]
-    for ax, dataset in zip(axes, datasets):
-        _style(ax)
-        ax.grid(False, axis="y")
-        rows = summary[summary["dataset"] == dataset].set_index("config")
-        ours = rows.loc[[c for c in SCORE_ROWS if c in rows.index]]
-        spread = ours["test_sd_folds"].fillna(0)
-        lo, hi = (ours["test_bacc"] - spread).min(), (ours["test_bacc"] + spread).max()
-        papers = [paper_value(dataset, c) for c in SCORE_ROWS]
-        papers += [paper.TABLE2[dataset][key] for _, key in refs]
-        near = [v for v in papers if v is not None and lo - 4 <= v <= hi + 4]
-        left, right = min([lo, *near]) - 0.6, max([hi, *near]) + 0.6
-        ax.set_xlim(left, right)
-
-        def mark(value, y):
-            if left <= value <= right:
-                ax.plot(value, y, "s", color=PAPER, markersize=5, alpha=0.9)
-                return
-            edge, sign = (left, 1) if value < left else (right, -1)
-            ax.plot(edge, y, "<" if sign > 0 else ">", color=PAPER, markersize=6,
-                    clip_on=False)
-            ax.text(edge + sign * 0.04 * (right - left), y, f"paper {value:.1f}",
-                    ha="left" if sign > 0 else "right", va="center", fontsize=7.5,
-                    color=MUTED)
-
-        if "B0" in rows.index:
-            ax.axvline(rows.loc["B0", "test_bacc"], color=MUTED, linewidth=0.8, linestyle=":")
-        for y, config in enumerate(SCORE_ROWS):
-            if config not in rows.index:
-                continue
-            row = rows.loc[config]
-            mean, sd, n = row["test_bacc"], row["test_sd_folds"], int(row["n_folds"])
-            if n > 0 and not math.isnan(mean):
-                color = ORANGE if config == an.XGB else OURS
-                if not math.isnan(sd):
-                    ax.plot([mean - sd, mean + sd], [y, y], color=color, linewidth=1.6)
-                ax.plot(mean, y, "o", color=color, markersize=5.5)
-                if n < row["n_folds_expected"]:
-                    ax.text(mean + (0 if math.isnan(sd) else sd) + 0.02 * (right - left), y,
-                            f"{n}/{int(row['n_folds_expected'])} folds", va="center",
-                            fontsize=7, color=MUTED)
-            else:
-                ax.text((left + right) / 2, y, "n/a", ha="center", va="center", fontsize=8,
-                        color=MUTED)
-            value = paper_value(dataset, config)
-            if value is not None:
-                mark(value, y)
-        for k, (_, key) in enumerate(refs):
-            mark(paper.TABLE2[dataset][key], len(SCORE_ROWS) + k)
-        for b in SCORE_BREAKS:
-            ax.axhline(b - 0.5, color=GRID, linewidth=1.2)
-        ax.set_title(dataset, fontsize=12, color=INK)
-        ax.set_xlabel("test balanced accuracy (%)", fontsize=10, color=INK)
-    axes[0].set_yticks(range(len(labels)), labels)
-    axes[0].set_ylim(len(labels) - 0.5, -0.5)
-    handles = [Line2D([], [], color=OURS, marker="o", label="MLP: mean ± sd between folds"),
-               Line2D([], [], color=ORANGE, marker="o", label="XGBoost (our protocol)"),
-               Line2D([], [], color=PAPER, marker="s", linestyle="",
-                      label="paper (Table 2, + Table 11 for B0+X; one split)"),
-               Line2D([], [], color=MUTED, linestyle=":", label="our B0")]
-    fig.legend(handles=handles, loc="outside lower center", ncol=4, frameon=False, fontsize=9)
-    return _save(fig, path)
-
-
-# rows of the curves of every configuration: B0 + X, B1 + X, CT − X (None: B1 tunes L2)
-CURVE_GRID = (("B0", "B0+L2", "B0+DO", "B0+BN", "B0+SE", "B0+SWA", "B0+MU"),
-              ("B1", None, "B1+DO", "B1+BN", "B1+SE", "B1+SWA", "B1+MU"),
-              ("CT", "CT-L2", "CT-DO", "CT-BN", "CT-SE", "CT-SWA", "CT-MU"))
-CURVE_METRICS = (("bacc", "balanced accuracy"), ("loss", "weighted cross-entropy"))
-
-
-def _curve_panel(ax, metric, found, base):
-    for x in RESTARTS:
-        ax.axvline(x, color=MUTED, linewidth=0.6, linestyle=":")
-    curves, final_val = found[:2]
-    if base is not None:
-        mean, _ = base[0][f"val_{metric}"]
-        ax.plot(np.arange(1, len(mean) + 1), mean, color=PAPER, linewidth=1.1, linestyle="--")
-    for split, style in (("train", "-"), ("val", "--")):
-        mean, sd = curves[f"{split}_{metric}"]
-        epochs = np.arange(1, len(mean) + 1)
-        ax.plot(epochs, mean, color=OURS, linestyle=style, linewidth=1.5)
-        high = np.minimum(mean + sd, 1) if metric == "bacc" else mean + sd
-        ax.fill_between(epochs, np.maximum(mean - sd, 0), high, color=OURS, alpha=0.15,
-                        linewidth=0)
-    if metric == "bacc":
-        ax.scatter([len(mean)], [final_val], color=OURS, marker="D", s=20, zorder=4)
-
-
-def curves_all_figure(curves_root, dataset, folds, wins, note=""):
-    """Curves of the winner of every configuration in one fold or in each of `folds`
-    (curve_stats), from the retrained runs in `curves_root` (scripts/retrain_curves.py).
-    Top half: balanced accuracy; bottom half: loss; one row per family, one panel per
-    configuration: training (solid) and validation (dashed), mean ± sd over the selection
-    runs (4 seeds per fold); in gray, the validation curve of the row's base (B0, B1, CT);
-    the diamond and the number in the title are the saved validation balanced accuracy of
-    the final predictor (mean over the folds); a panel with fewer folds says how many.
-    Returns the Figure (not saved)."""
-    n_all = len(_folds(folds))
-    stats = {c: curve_stats(curves_root, dataset, c, folds, wins)
-             for row in CURVE_GRID for c in row if c}
-    n_rows = len(CURVE_GRID)
-    fig = Figure(figsize=(17, 13.5), layout="constrained")
-    axes = fig.subplots(len(CURVE_METRICS) * n_rows, len(CURVE_GRID[0]), sharex=True)
-    for m, (metric, label) in enumerate(CURVE_METRICS):
-        block = axes[m * n_rows:(m + 1) * n_rows]
-        first = block[0, 0]
-        for r, row in enumerate(CURVE_GRID):
-            for c, config in enumerate(row):
-                ax = block[r, c]
-                _style(ax)
-                if ax is not first:
-                    ax.sharey(first)
-                if c > 0:
-                    ax.tick_params(labelleft=False)
-                if config is None:  # the legend goes in this slot
-                    ax.set_axis_off()
-                    if m == 0:
-                        ax.legend(handles=[
-                            Line2D([], [], color=OURS, label="training"),
-                            Line2D([], [], color=OURS, linestyle="--", label="validation"),
-                            Line2D([], [], color=PAPER, linestyle="--",
-                                   label="validation of the\nrow's base (B0, B1, CT)"),
-                            Line2D([], [], color=OURS, marker="D", linestyle="",
-                                   label="final predictor (val)")],
-                            loc="center", frameon=False, fontsize=9)
-                    continue
-                found = stats[config]
-                title = config
-                if found is None:
-                    title += ": no winner"
-                else:
-                    _curve_panel(ax, metric, found, stats[row[0]] if c > 0 else None)
-                    if metric == "bacc":
-                        part = "" if found[3] == n_all else f", {found[3]}/{n_all} folds"
-                        title += f"  (val {100 * found[1]:.1f}{part})"
-                ax.set_title(title, fontsize=9.5, color=INK, pad=3)
-            block[r, 0].set_ylabel(label if r == 1 else "", fontsize=10, color=INK)
-    for ax in axes[-1]:
-        ax.set_xlabel("epoch", fontsize=9, color=INK)
-    runs = ("its 4 selection runs" if n_all == 1 else
-            f"the 4 selection runs of the winner of each fold ({4 * n_all} runs)")
-    fig.suptitle(f"{dataset}, {_fold_label(folds)}: winner of every configuration, mean ± sd "
-                 f"over {runs}, seeds 100-103; restarts dotted{note}", fontsize=12, color=INK)
-    return fig
+def write_curves(curves_root, out, tables):
+    """curves_<dataset>: the baseline CURVE_REFERENCE and the N_BEST_CURVES configurations
+    with the highest validation balanced accuracy (best_on_validation), from the retrained
+    curves of every configuration in `curves_root` (scripts/retrain_curves.py). Returns the
+    PNG paths."""
+    notes = retrain_notes(curves_root)
+    written = []
+    for dataset in tables["datasets"]:
+        best = best_on_validation(tables["summary"], dataset)
+        labels = {CURVE_REFERENCE: f"{CURVE_REFERENCE} (baseline)"}
+        for rank, (config, val) in enumerate(best, 1):
+            place = "best" if rank == 1 else f"no. {rank}"
+            labels[config] = f"{config} ({place} on val, {val:.1f})"
+        try:
+            written.append(plot_curves(curves_root, dataset, tables["folds"],
+                                       Path(out) / f"curves_{dataset}", tables["winners"],
+                                       (CURVE_REFERENCE, *(c for c, _ in best)), labels,
+                                       notes.get(dataset, "")))
+        except ValueError as error:
+            warnings.warn(str(error))
+    return written
 
 
 def retrain_notes(curves_root):
@@ -744,35 +365,17 @@ def retrain_notes(curves_root):
     return notes
 
 
-def write_curves_all(curves_root, out, wins, datasets, folds):
-    """curves_all_<dataset>.png/.pdf, mean over `folds`, and curves_all_folds.pdf with
-    one page per (dataset, fold). Returns the PNG paths."""
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    notes = retrain_notes(curves_root)
-    written = []
-    with warnings.catch_warnings(), PdfPages(out / "curves_all_folds.pdf") as pages:
-        warnings.simplefilter("ignore", RuntimeWarning)  # nanmean of seeds without values
-        for dataset in datasets:
-            note = notes.get(dataset, "")
-            written.append(_save(curves_all_figure(curves_root, dataset, folds, wins, note),
-                                 out / f"curves_all_{dataset}"))
-            for f in folds:
-                pages.savefig(curves_all_figure(curves_root, dataset, f, wins, note),
-                              bbox_inches="tight")
-    return written
-
-
 # ------------------------------------------------------------------ all
 
-def make_all(root, out, tables, compact_configs=None, curves_all=None):
-    """Write the tables and figures of `tables` (analysis.analyze), all in <out>. The
-    learning curves are the mean over the analysed folds; curves_all_folds.pdf has them
-    fold by fold.
+def make_all(out, tables, compact_configs=None, curves_all=None):
+    """Write, all in <out>, the tables of `tables` (analysis.analyze), the effects matrix
+    (points gained over B0 by each regularizer and by the cocktail) and the learning curves
+    of each dataset (write_curves: B0 and the two best configurations on validation, mean
+    over the analysed folds).
 
     `compact_configs`: rows of the compact table (default COMPACT_ROWS).
     `curves_all`: folder of the retrained curves (scripts/retrain_curves.py); without
-    it, no curves of every configuration. Returns the PNG paths.
+    it, no learning curves. Returns the PNG paths.
     """
     compact_configs = COMPACT_ROWS if compact_configs is None else compact_configs
     out = Path(out)
@@ -784,20 +387,8 @@ def make_all(root, out, tables, compact_configs=None, curves_all=None):
         (out / f"{name}.md").write_text(table_markdown(table, TABLE_NOTE))
         table.to_csv(out / f"{name}.csv")
     written = [plot_matrix(comp, tables["hypotheses"], out / "effects_matrix",
-                           len(tables["folds"])),
-               plot_cocktail(comp, out / "cocktail_loo"),
-               plot_overview(comp, tables["hypotheses"], out / "overview"),
-               plot_scores(summary, out / "scores")]
-    for dataset in tables["datasets"]:
-        try:
-            written.append(plot_curves(root, dataset, tables["folds"], out / f"curves_{dataset}",
-                                       tables["winners"]))
-        except ValueError as error:
-            warnings.warn(str(error))
+                           len(tables["folds"]))]
     if curves_all is None or not Path(curves_all).exists():
-        warnings.warn("no retrained curves (scripts/retrain_curves.py): "
-                      "no curves of every configuration")
+        warnings.warn("no retrained curves (scripts/retrain_curves.py): no learning curves")
         return written
-    written += write_curves_all(curves_all, out, tables["winners"], tables["datasets"],
-                                tables["folds"])
-    return written
+    return written + write_curves(curves_all, out, tables)

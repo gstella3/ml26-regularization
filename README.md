@@ -17,7 +17,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     │   ├── data.py                   OpenML, split, preprocessing
     │   ├── experiments.py            disegno degli esperimenti (si cambia qui)
     │   ├── results.py                scrittura e lettura dei risultati
-    │   ├── model.py                  la rete (MLP a 6 livelli)
+    │   ├── model.py                  la rete (MLP a 6 o 2 livelli)
     │   ├── train.py                  un addestramento, regolarizzatori e predittori
     │   ├── search.py                 protocollo di un turno: ricerca, scelta, stima finale
     │   ├── xgb.py                    XGBoost con lo stesso protocollo (riferimento)
@@ -38,7 +38,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
     │   ├── colab_runner.ipynb        solo per avviare i run su Colab
-    │   └── mac_runner.ipynb          run sul Mac, curve e analisi dei 4 dataset in results/real2
+    │   └── mac_runner.ipynb          run sul Mac, curve e analisi dei 4 dataset in results/real
     ├── tests/                        test con pytest
     └── results/                      risultati e analisi (tutta la cartella è fuori da Git)
 
@@ -115,11 +115,11 @@ ignora, o fuori dal repository.
 Analisi (si ferma se manca un run; file scritti e opzioni in [docs/analysis.md](docs/analysis.md)):
 
     python scripts/run_analysis.py --root results/pilot --datasets credit-g --folds 0   # pilota
-    python scripts/retrain_curves.py --root results/real2 --jobs 4                    # curve di tutte
-    python scripts/run_analysis.py --root results/real2                               # tutto
+    python scripts/retrain_curves.py --root results/real --jobs 4                     # curve di tutte
+    python scripts/run_analysis.py --root results/real                                # tutto
 
-I risultati veri dei 4 dataset stanno in `results/real2` (run, curve riaddestrate, analisi; il
-primo run è in `results/real`): vedi `notebooks/mac_runner.ipynb` e
+I risultati veri dei 4 dataset stanno in `results/real` (run, curve riaddestrate, analisi; i
+run precedenti sono in `results/old`): vedi `notebooks/mac_runner.ipynb` e
 [docs/decisions.md](docs/decisions.md) (08/12).
 
 In VS Code: `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv`.

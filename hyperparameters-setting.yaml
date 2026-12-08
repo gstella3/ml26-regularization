@@ -12,12 +12,15 @@ preprocessing:
   constant_columns: removed
 network:
   type: MLP
-  hidden_layers: 6
+  hidden_layers: 'grid: layers'
   units_per_hidden_layer: 'grid: units'
   hidden_layer: Linear -> [BatchNorm] -> ReLU -> [Dropout]
   dropout_after_hidden_layers:
-  - 2
-  - 4
+    2:
+    - 1
+    6:
+    - 2
+    - 4
   output: Linear, softmax in the loss
   initialisation: He (Kaiming normal) and zero bias on the hidden layers; PyTorch default on the output
     layer
@@ -62,6 +65,9 @@ grid:
   units:
   - 64
   - 256
+  layers:
+  - 6
+  - 2
   numeric:
   - standard
   dropout:
@@ -76,6 +82,12 @@ grid_datasets:
 dataset_grids:
   credit-g:
     replaces:
+      weight_decay:
+      - 0.0
+      - 0.0001
+      - 0.001
+      - 0.01
+      - 0.03
       numeric:
       - standard
       - quantile
@@ -91,132 +103,132 @@ dataset_grids:
     - lr: 0.1
       momentum: 0.9
     combinations:
-      B0: 20
-      B0+L2: 60
-      B1: 80
-      B1+DO: 240
-      B1+BN: 80
-      B1+SE: 80
-      B1+SWA: 80
-      B1+MU: 240
-      B0+DO: 60
-      B0+BN: 20
-      B0+SE: 20
-      B0+SWA: 20
-      B0+MU: 60
-      CT: 540
-      CT-DO: 180
-      CT-BN: 540
-      CT-SE: 540
-      CT-SWA: 540
-      CT-MU: 180
-      CT-L2: 180
+      B0: 40
+      B0+L2: 160
+      B1: 200
+      B1+DO: 600
+      B1+BN: 200
+      B1+SE: 200
+      B1+SWA: 200
+      B1+MU: 600
+      B0+DO: 120
+      B0+BN: 40
+      B0+SE: 40
+      B0+SWA: 40
+      B0+MU: 120
+      CT: 1440
+      CT-DO: 480
+      CT-BN: 1440
+      CT-SE: 1440
+      CT-SWA: 1440
+      CT-MU: 480
+      CT-L2: 360
   phoneme:
     replaces:
       numeric:
       - standard
       - quantile
       dropout:
+      - 0.05
       - 0.1
       - 0.2
-      - 0.5
       mixup_alpha:
+      - 0.05
       - 0.1
       - 0.2
-      - 1.0
     excluded:
     - lr: 0.1
       momentum: 0.9
     combinations:
-      B0: 20
-      B0+L2: 60
-      B1: 80
-      B1+DO: 240
-      B1+BN: 80
-      B1+SE: 80
-      B1+SWA: 80
-      B1+MU: 240
-      B0+DO: 60
-      B0+BN: 20
-      B0+SE: 20
-      B0+SWA: 20
-      B0+MU: 60
-      CT: 540
-      CT-DO: 180
-      CT-BN: 540
-      CT-SE: 540
-      CT-SWA: 540
-      CT-MU: 180
-      CT-L2: 180
+      B0: 40
+      B0+L2: 120
+      B1: 160
+      B1+DO: 480
+      B1+BN: 160
+      B1+SE: 160
+      B1+SWA: 160
+      B1+MU: 480
+      B0+DO: 120
+      B0+BN: 40
+      B0+SE: 40
+      B0+SWA: 40
+      B0+MU: 120
+      CT: 1080
+      CT-DO: 360
+      CT-BN: 1080
+      CT-SE: 1080
+      CT-SWA: 1080
+      CT-MU: 360
+      CT-L2: 360
 configurations:
   B0:
     regularizers: []
     weight_decay: zero
-    combinations: 12
+    combinations: 24
     search_runs_from: B1
   B0+L2:
     regularizers: []
     weight_decay: positive
-    combinations: 36
+    combinations: 72
     search_runs_from: B1
   B1:
     regularizers: []
     weight_decay: any
-    combinations: 48
+    combinations: 96
   B1+DO:
     regularizers:
     - DO
     weight_decay: any
-    combinations: 96
+    combinations: 192
   B1+BN:
     regularizers:
     - BN
     weight_decay: any
-    combinations: 48
+    combinations: 96
   B1+SE:
     regularizers:
     - SE
     weight_decay: any
-    combinations: 48
+    combinations: 96
   B1+SWA:
     regularizers:
     - SWA
     weight_decay: any
-    combinations: 48
+    combinations: 96
   B1+MU:
     regularizers:
     - MU
     weight_decay: any
-    combinations: 96
+    combinations: 192
   B0+DO:
     regularizers:
     - DO
     weight_decay: zero
-    combinations: 24
+    combinations: 48
     search_runs_from: B1+DO
   B0+BN:
     regularizers:
     - BN
     weight_decay: zero
-    combinations: 12
+    combinations: 24
     search_runs_from: B1+BN
   B0+SE:
     regularizers:
     - SE
     weight_decay: zero
-    combinations: 12
+    combinations: 24
     search_runs_from: B1+SE
   B0+SWA:
     regularizers:
     - SWA
     weight_decay: zero
-    combinations: 12
+    combinations: 24
     search_runs_from: B1+SWA
   B0+MU:
     regularizers:
     - MU
     weight_decay: zero
-    combinations: 24
+    combinations: 48
     search_runs_from: B1+MU
   CT:
     regularizers:
@@ -226,7 +238,7 @@ configurations:
     - SE
     - SWA
     weight_decay: positive
-    combinations: 144
+    combinations: 288
   CT-DO:
     regularizers:
     - BN
@@ -234,7 +246,7 @@ configurations:
     - SE
     - SWA
     weight_decay: positive
-    combinations: 72
+    combinations: 144
   CT-BN:
     regularizers:
     - DO
@@ -242,7 +254,7 @@ configurations:
     - SE
     - SWA
     weight_decay: positive
-    combinations: 144
+    combinations: 288
   CT-SE:
     regularizers:
     - BN
@@ -250,7 +262,7 @@ configurations:
     - MU
     - SWA
     weight_decay: positive
-    combinations: 144
+    combinations: 288
   CT-SWA:
     regularizers:
     - BN
@@ -258,7 +270,7 @@ configurations:
     - MU
     - SE
     weight_decay: positive
-    combinations: 144
+    combinations: 288
   CT-MU:
     regularizers:
     - BN
@@ -266,7 +278,7 @@ configurations:
     - SE
     - SWA
     weight_decay: positive
-    combinations: 72
+    combinations: 144
   CT-L2:
     regularizers:
     - BN
@@ -275,7 +287,7 @@ configurations:
     - SE
     - SWA
     weight_decay: zero
-    combinations: 48
+    combinations: 96
 model_selection:
   split: 5 stratified parts (seed 0); in fold i the test is part i, the validation part (i + 1) mod 5,
     the training the other 3

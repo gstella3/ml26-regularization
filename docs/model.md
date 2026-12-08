@@ -144,7 +144,8 @@ Balanced accuracy di validazione tra 89 e 97%.
 training e unità che compare nel disegno, su `fake_fold` con le dimensioni reali, con tutti i
 predittori e le curve; poi si sommano i tempi sui 20.960 addestramenti del disegno (per
 riesecuzioni e stima finale le unità contano metà 64 e metà 256; la stima finale si allunga
-in proporzione agli esempi).
+in proporzione agli esempi). Dal 08/12 misura anche le reti a 2 livelli (griglia `layers`) e
+somma sugli addestramenti delle griglie attuali.
 
 | Dataset | Passi per run | Secondi per run | ms per passo | Ore per 5 turni |
 | --- | --- | --- | --- | --- |

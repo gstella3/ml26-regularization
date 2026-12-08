@@ -8,7 +8,7 @@ from regabl.data import DATASETS, N_FOLDS
 
 # Regularizers (besides L2) and the parameter each one needs, if any.
 REGULARIZERS = {"DO": "dropout", "BN": None, "SE": None, "SWA": None, "MU": "mixup_alpha"}
-BASE_PARAMS = ("lr", "momentum", "weight_decay", "units", "numeric")
+BASE_PARAMS = ("lr", "momentum", "weight_decay", "units", "layers", "numeric")
 PARAM_NAMES = BASE_PARAMS + tuple(p for p in REGULARIZERS.values() if p)
 
 # Values of the grid search. Combinations are listed in this order (PARAM_NAMES,
@@ -18,6 +18,7 @@ GRID = {
     "momentum": (0.5, 0.9),
     "weight_decay": (0.0, 1e-4, 1e-3, 1e-2),
     "units": (64, 256),
+    "layers": (6, 2),  # hidden layers; 6 first: exact ties go to the network of the first run
     "numeric": ("standard",),  # transformation of the numerical columns (data.NUMERIC)
     "dropout": (0.2, 0.5),
     "mixup_alpha": (0.2, 1.0),
@@ -25,16 +26,20 @@ GRID = {
 
 # Grids of single datasets: the values that replace those of GRID, same order rule
 # (docs/decisions.md, 08/12). Other datasets use GRID.
-_EXTENDED = {"numeric": ("standard", "quantile"), "dropout": (0.1, 0.2, 0.5),
-             "mixup_alpha": (0.1, 0.2, 1.0)}
-DATASET_GRIDS = {"credit-g": _EXTENDED, "phoneme": _EXTENDED}
+DATASET_GRIDS = {
+    "credit-g": {"weight_decay": (0.0, 1e-4, 1e-3, 1e-2, 3e-2), "numeric": ("standard", "quantile"),
+                 "dropout": (0.1, 0.2, 0.5), "mixup_alpha": (0.1, 0.2, 1.0)},
+    "phoneme": {"numeric": ("standard", "quantile"), "dropout": (0.05, 0.1, 0.2),
+                "mixup_alpha": (0.05, 0.1, 0.2)},
+}
 
 # Combinations left out of the grid of a dataset: none has all the values of an entry.
 EXCLUDED = {dataset: ({"lr": 0.1, "momentum": 0.9},) for dataset in DATASET_GRIDS}
 
-# Value of a parameter in the rows saved before it existed: the first run (commit
-# 2445aa7) standardized the numerical columns (docs/decisions.md, 08/12).
-PARAM_DEFAULTS = {"numeric": "standard"}
+# Value of a parameter in the rows saved before it existed: the runs at commit 2445aa7
+# standardized the numerical columns, and those before the layers parameter had 6
+# hidden layers (docs/decisions.md, 08/12).
+PARAM_DEFAULTS = {"numeric": "standard", "layers": 6}
 
 PHASE_SEEDS = {
     "search": (100,),

@@ -128,28 +128,18 @@ Negli altri casi l'esito è `inconclusive`; con meno di 2 turni appaiati, o senz
 
 ## 7. Figure e tabelle (`figures.py`)
 
-Testi in inglese, PNG (200 dpi) e PDF (vettoriale, per la stampa). Tranne che in `effects_matrix`
-e `overview`: blu = noi, grigio = paper, e ogni valore è un punto con il suo intervallo: nostro al
-95% di Nadeau-Bengio, paper ± 2 errori standard della differenza.
+Testi in inglese, PNG (200 dpi) e PDF (vettoriale, per la stampa).
 
-Tutto sta in una sola cartella, `figures/`. Gli elementi elencati nella proposta per il poster
-sono le due tabelle, `effects_matrix`, `cocktail_loo` e le curve di phoneme e cnae-9; quali
-mettere nel poster lo decidono gli studenti.
+Tutto sta in una sola cartella, `figures/`. `make_all` scrive solo le due tabelle,
+`effects_matrix` e `curves_<dataset>` (scelta degli studenti dell'08/12, [decisions.md](decisions.md)).
+Quali mettere nel poster lo decidono gli studenti.
 
 | File | Contenuto |
 | --- | --- |
 | `main_table.md/.csv` | configurazioni e righe del paper; per dataset Train, Val, Test (media ± dev. standard tra turni) e Paper; `[n/N]` se solo n turni su N hanno un valore |
 | `main_table_compact.md/.csv` | come sopra, solo Test e Paper; righe di `COMPACT_ROWS` (o di `--compact-configs`) |
 | `effects_matrix` | effetti su B0, come differenza, per le stesse coppie regolarizzatore × dataset della Tabella 11 (righe B0+L2 … B0+MU e CT): per cella effetto nostro, intervallo al 95% ed effetto del paper; colore arancione (peggio di B0) o blu (meglio); incorniciate H1 e H2 con l'esito |
-| `cocktail_loo` | sopra il guadagno del cocktail su B0 (paper 13, noi 6); sotto la variazione togliendo ogni componente, con la frequenza di scelta nel paper |
-| `curves_<dataset>` | uno per dataset: loss e balanced accuracy per epoca delle vincenti di B1 e CT: media ± dev. standard sui 4 seed di selezione delle vincenti di tutti i turni, cioè 20 run (banda limitata ai valori possibili), restart alle epoche 15 e 45, punto del predittore finale |
-| `overview` | tutti i 22 confronti per dataset in una matrice. Sopra, ogni regolarizzatore aggiunto a B0, aggiunto a B1 e dentro il cocktail come CT − (CT senza X), cioè con il segno opposto a `cocktail_loo`, così il blu vuol dire sempre "aiuta"; sotto, B1 − B0, CT − B0, CT − B1, CT − XGB, B1 − XGB. Per cella differenza e intervallo al 95%, valore del paper dove esiste (Tabella 11; per CT − XGB, MLP + cocktail − XGBoost della Tabella 2); H1 e H2 incorniciati con l'esito |
-| `scores` | balanced accuracy di test di tutte le configurazioni e di XGBoost (media ± dev. standard tra turni), con in grigio il valore del paper della stessa riga e le tre righe del paper; la scala segue i nostri valori, un valore del paper molto lontano (SWA su mfeat-factors e cnae-9) è segnato sul bordo con il suo numero |
-| `curves_all_<dataset>`, `curves_all_folds.pdf` | curve delle vincenti di tutte le configurazioni (sezione 9): una figura per dataset con la media sui turni, come `curves_<dataset>` (un pannello con meno turni lo dice nel titolo), e un PDF con una pagina per dataset e turno. In alto balanced accuracy, in basso loss; una riga per famiglia (B0 + X, B1 + X, CT − X), training e validazione, media ± dev. standard sui run, in grigio la validazione della base della riga |
-
-`effects`, `xgb`, `agreement` ed `effects_vs_B1` (stessi effetti come punti con intervallo, una
-figura ciascuno) restano in `figures.py` ma non vengono più scritte: il loro contenuto sta in
-`overview`.
+| `curves_<dataset>` | uno per dataset: loss e balanced accuracy per epoca delle vincenti della baseline B0 (`CURVE_REFERENCE`) e delle 2 configurazioni dell'MLP con la balanced accuracy di validazione più alta (`best_on_validation`: media sui turni della validazione delle vincenti, colonna `val_bacc` di `summary`; solo configurazioni con una vincente in ogni turno; a parità a 10 decimali vince quella che viene prima in `CONFIGS`; il test non entra), dalle curve riaddestrate (sezione 9): media ± dev. standard sui 4 seed di selezione delle vincenti di tutti i turni, cioè 20 run (banda limitata ai valori possibili), restart alle epoche 15 e 45, punto del predittore finale. Senza curve riaddestrate non viene scritta |
 
 Nella tabella, il valore del paper per `B0` è la rete senza regolarizzazione della Tabella 2, per
 `B0+X` lo stesso valore più l'effetto di X nella Tabella 11 (per `B0+L2`, la colonna WD). Il

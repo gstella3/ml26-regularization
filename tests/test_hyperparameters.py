@@ -15,13 +15,14 @@ def test_file_matches_the_code():
 def test_file_states_the_design_of_the_proposal():
     """Values written by hand from docs/proposal.md, not taken from the code."""
     content = yaml.safe_load(PATH.read_text())
-    assert content["network"]["hidden_layers"] == 6
-    assert content["network"]["dropout_after_hidden_layers"] == [2, 4]
+    assert content["network"]["hidden_layers"] == "grid: layers"
+    assert content["grid"]["layers"] == [6, 2]
+    assert content["network"]["dropout_after_hidden_layers"] == {2: [1], 6: [2, 4]}
     assert content["training"]["epochs"] == 105 and content["training"]["batch_size"] == 128
     configurations = content["configurations"]
     assert len(configurations) == 20
     assert {name: configurations[name]["combinations"] for name in ("B0", "B1", "CT", "CT-L2")} \
-        == {"B0": 12, "B1": 48, "CT": 144, "CT-L2": 48}
+        == {"B0": 24, "B1": 96, "CT": 288, "CT-L2": 96}  # proposal x 2 (layers 6 or 2)
     assert configurations["B0"]["search_runs_from"] == "B1"
     regularizers = content["regularizers"]
     assert "[15, 45, 105]" in regularizers["SE"] and "probabilities" in regularizers["SE"]

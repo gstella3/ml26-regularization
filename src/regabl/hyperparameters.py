@@ -7,13 +7,19 @@ from regabl import experiments as exp
 from regabl import train as tr
 from regabl import xgb
 from regabl.data import DATASETS, N_FOLDS, SPLIT_SEED
-from regabl.model import N_HIDDEN, dropout_after
+from regabl.model import dropout_after
 
 HEADER = """\
 # Hyperparameters of the experiments, with the ranges explored.
 # Generated from the code by scripts/write_hyperparameters.py: do not edit by hand.
 # Design and motivations: docs/proposal.md; choices: docs/decisions.md.
 """
+
+
+def _all_layers():
+    """Every number of hidden layers in the grids, in increasing order."""
+    grids = [exp.GRID, *exp.DATASET_GRIDS.values()]
+    return sorted({n for g in grids for n in g.get("layers", ())})
 
 
 def describe():
@@ -33,10 +39,10 @@ def describe():
         },
         "network": {
             "type": "MLP",
-            "hidden_layers": N_HIDDEN,
+            "hidden_layers": "grid: layers",
             "units_per_hidden_layer": "grid: units",
             "hidden_layer": "Linear -> [BatchNorm] -> ReLU -> [Dropout]",
-            "dropout_after_hidden_layers": list(dropout_after()),
+            "dropout_after_hidden_layers": {n: list(dropout_after(n)) for n in _all_layers()},
             "output": "Linear, softmax in the loss",
             "initialisation": "He (Kaiming normal) and zero bias on the hidden layers; "
                               "PyTorch default on the output layer",

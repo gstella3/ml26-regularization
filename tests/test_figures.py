@@ -1,5 +1,4 @@
 """Tables and figures (figures.py) and the whole script, on the fake results of conftest."""
-import re
 import warnings
 
 import pandas as pd
@@ -92,6 +91,49 @@ def test_curves_averaged_over_the_folds(fake):
     assert figures.curve_stats(fake.root, "cnae-9", "CT", folds, wins.assign(winner=False)) is None
 
 
+def test_best_configurations_on_validation():
+    def row(config, val, without=0, dataset="cnae-9"):
+        return {"dataset": dataset, "config": config, "model": an.model_of(config),
+                "folds_without_winner": without, "val_bacc": val, "test_bacc": 100 - val}
+    summary = pd.DataFrame([
+        row("B0", 99.0),                  # the baseline is never one of the best
+        row("XGB", 98.0),                 # not an MLP
+        row("CT", 97.0, without=1),       # a fold without a winner
+        row("B1+MU", 95.0 + 1e-12),       # equal to B1+DO to 10 decimals
+        row("B1+DO", 95.0),
+        row("CT-SWA", 94.0),
+        row("B1", float("nan")),
+        row("B1+BN", 99.5, dataset="phoneme")])
+    # tie: B1+DO comes before B1+MU in CONFIGS; the test values play no part
+    assert figures.best_on_validation(summary, "cnae-9") == [("B1+DO", 95.0),
+                                                             ("B1+MU", 95.0 + 1e-12)]
+    assert [c for c, _ in figures.best_on_validation(summary, "cnae-9", n=3)] == [
+        "B1+DO", "B1+MU", "CT-SWA"]
+    assert figures.best_on_validation(summary, "credit-g") == []
+
+
+def test_learning_curves_of_the_best_configurations(fake, tmp_path, monkeypatch):
+    curves_all = retrained(fake, tmp_path / "retrained")
+    tables = {**fake.tables, "datasets": ("cnae-9",)}
+    best = figures.best_on_validation(tables["summary"], "cnae-9")
+    assert len(best) == figures.N_BEST_CURVES
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # every configuration has its curves
+        written = figures.write_curves(curves_all, tmp_path, tables)
+    assert [p.name for p in written] == ["curves_cnae-9.png"]
+    with pytest.raises(ValueError, match="at most 3"):
+        figures.plot_curves(curves_all, "cnae-9", 0, tmp_path / "x", tables["winners"],
+                            ("B0", "B1", "CT", "B1+DO"))
+    # the legend: the baseline, then the best configurations with their validation value
+    labels = []
+    monkeypatch.setattr(figures, "_save", lambda fig, path: labels.extend(
+        t.get_text() for legend in fig.legends for t in legend.get_texts()))
+    figures.write_curves(curves_all, tmp_path, tables)
+    (first, v1), (second, v2) = best
+    assert labels[:3] == ["B0 (baseline)", f"{first} (best on val, {v1:.1f})",
+                          f"{second} (no. 2 on val, {v2:.1f})"]
+
+
 def test_whole_script_writes_every_file(fake, tmp_path):
     out = tmp_path / "analysis"
     curves_all = retrained(fake, tmp_path / "retrained")
@@ -102,17 +144,14 @@ def test_whole_script_writes_every_file(fake, tmp_path):
     for name in script().CSV_TABLES:
         assert (out / f"{name}.csv").exists(), name
     folder = out / "figures"
-    names = ("effects_matrix", "cocktail_loo", "overview", "scores",
-             *(f"curves_{d}" for d in DATASETS), *(f"curves_all_{d}" for d in DATASETS))
+    names = ("effects_matrix", *(f"curves_{d}" for d in DATASETS))
     for name in names:
         for suffix in (".png", ".pdf"):
             path = folder / f"{name}{suffix}"
             assert path.exists() and path.stat().st_size > 5000, path
     tables = {f"{t}.{s}" for t in ("main_table", "main_table_compact") for s in ("md", "csv")}
     assert {p.name for p in folder.iterdir()} == {
-        "curves_all_folds.pdf", *tables, *(f"{n}{s}" for n in names for s in (".png", ".pdf"))}
-    pages = re.findall(rb"/Type\s*/Page\b(?!s)", (folder / "curves_all_folds.pdf").read_bytes())
-    assert len(pages) == len(DATASETS) * N_FOLDS  # one page per (dataset, fold)
+        *tables, *(f"{n}{s}" for n in names for s in (".png", ".pdf"))}
     compact = pd.read_csv(folder / "main_table_compact.csv", header=[0, 1], index_col=0)
     assert list(compact.index) == ["B0", "CT", "XGB"]
     assert figures.TABLE_NOTE in (folder / "main_table.md").read_text()
@@ -121,12 +160,11 @@ def test_whole_script_writes_every_file(fake, tmp_path):
 
 
 def test_figures_of_part_of_the_results(fake, tmp_path):
-    """One dataset and two folds, without retrained curves: B1/CT curves over those folds."""
+    """One dataset and two folds, without retrained curves: no learning curves."""
     tables = an.analyze(fake.root, ("credit-g",), (2, 3))
     with pytest.warns(UserWarning, match="no retrained curves"):
-        written = figures.make_all(fake.root, tmp_path, tables)
-    assert {p.name for p in written} == {"effects_matrix.png", "cocktail_loo.png",
-                                         "overview.png", "scores.png", "curves_credit-g.png"}
+        written = figures.make_all(tmp_path, tables)
+    assert [p.name for p in written] == ["effects_matrix.png"]
     table = figures.main_table(tables["summary"])
     assert list(table.columns.get_level_values(0).unique()) == ["credit-g"]
     assert table.loc["B1+BN", ("credit-g", "Test")].endswith(" [1/2]")  # fold 3: no winner
@@ -134,33 +172,20 @@ def test_figures_of_part_of_the_results(fake, tmp_path):
     assert list(compact.index) == list(figures.COMPACT_ROWS)  # the rows fixed in advance
 
 
-def test_figures_not_in_make_all_still_work(fake, tmp_path):
-    comp = fake.tables["comparisons"]
-    assert figures.plot_effects(comp, tmp_path / "effects").exists()
-    assert figures.plot_effects(comp, tmp_path / "vs_b1", group="vs_B1").exists()
-    assert figures.plot_xgb(comp, tmp_path / "xgb").exists()
-    assert figures.plot_agreement(fake.tables["paper_comparison"], tmp_path / "agr").exists()
-
-
-def test_curves_of_every_configuration(fake, tmp_path):
+def test_learning_curves_of_folds_without_a_winner(fake, tmp_path, monkeypatch):
     curves_all = retrained(fake, tmp_path / "retrained")
     wins = fake.tables["winners"]
-    fig = figures.curves_all_figure(curves_all, "credit-g", 3, wins)
-    titles = {ax.get_title() for ax in fig.axes}
-    assert "B1+BN: no winner" in titles  # credit-g fold 3: BN alone always diverges
-    assert any(t.startswith("CT  (val ") for t in titles)
-    assert "fold 3" in fig._suptitle.get_text()
-    # mean over the 5 folds: B1+BN from the 4 folds with a winner, said in its title
-    fig = figures.curves_all_figure(curves_all, "credit-g", range(N_FOLDS), wins)
-    titles = {ax.get_title() for ax in fig.axes}
-    assert any(t.startswith("B1+BN  (val ") and t.endswith("4/5 folds)") for t in titles)
-    assert any(t.startswith("CT  (val ") and "folds" not in t for t in titles)
-    assert "mean over 5 folds" in fig._suptitle.get_text()
-    written = figures.write_curves_all(curves_all, tmp_path / "out", wins, ["cnae-9"], [0, 1])
-    assert [p.name for p in written] == ["curves_all_cnae-9.png"]
-    pages = re.findall(rb"/Type\s*/Page\b(?!s)",
-                       (tmp_path / "out" / "curves_all_folds.pdf").read_bytes())
-    assert len(pages) == 2  # one page per fold
+    labels = []
+    monkeypatch.setattr(figures, "_save", lambda fig, path: labels.append(
+        [t.get_text() for legend in fig.legends for t in legend.get_texts()]))
+    # credit-g fold 3: BN alone always diverges, so B1+BN has no winner there
+    with pytest.warns(UserWarning, match="no curves for credit-g/B1\\+BN, fold 3"):
+        figures.plot_curves(curves_all, "credit-g", 3, tmp_path / "x", wins, ("B0", "B1+BN"))
+    assert labels[-1][0] == "B0"
+    # mean over the 5 folds: B1+BN from the 4 folds with a winner, said in the legend
+    figures.plot_curves(curves_all, "credit-g", range(N_FOLDS), tmp_path / "x", wins,
+                        ("B0", "B1+BN"))
+    assert labels[-1][:2] == ["B0", "B1+BN (4/5 folds)"]
 
 
 def test_retrain_notes(tmp_path):

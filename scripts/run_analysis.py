@@ -3,8 +3,8 @@
 Stops with the list of problems if a run that should exist is missing or inconsistent;
 diverged runs and folds without a winner are counted and reported (docs/analysis.md).
 --datasets and --folds restrict the analysis, for example to the pilot; the learning
-curves are the mean over the analysed folds. The curves of every configuration come from
-<root>/retrained (scripts/retrain_curves.py), if present.
+curves are the mean over the analysed folds and need the retrained curves in
+<root>/retrained (scripts/retrain_curves.py): without them they are not written.
 """
 import argparse
 import sys
@@ -52,8 +52,8 @@ def main(argv=None):
     (out / "hypotheses.md").write_text(an.format_hypotheses(tables["hypotheses"]))
     if not args.no_figures:
         curves_all = Path(args.curves_all or Path(args.root) / retrain.FOLDER)
-        figures.make_all(args.root, out / "figures", tables,
-                         compact_configs=args.compact_configs, curves_all=curves_all)
+        figures.make_all(out / "figures", tables, compact_configs=args.compact_configs,
+                         curves_all=curves_all)
     print(f"written to {out}")
     return 0
 

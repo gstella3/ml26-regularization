@@ -78,7 +78,7 @@ def comparable(root):
 
 def test_search_plan_matches_the_design():
     plan = search.search_plan(ALL)
-    assert len(plan) == 768  # searches per fold in the proposal (20,960 in all)
+    assert len(plan) == 2 * 768  # searches per fold in the proposal, x 2 (layers 6 or 2)
     assert len({(regs, search.frozen(p)) for regs, p, _ in plan}) == len(plan)
     served = {c for _, _, configs in plan for c in configs}
     assert served == set(ALL) - set(exp.SEARCH_FROM)
@@ -91,7 +91,7 @@ def test_search_plan_matches_the_design():
 
 def test_search_plan_includes_the_parent_of_a_reusing_configuration():
     plan = search.search_plan(["B0"])
-    assert len(plan) == 48 and all(configs == ["B1"] for _, _, configs in plan)
+    assert len(plan) == 96 and all(configs == ["B1"] for _, _, configs in plan)
 
 
 def test_family_predictors():
@@ -216,8 +216,9 @@ def test_whole_fold(tmp_path):
     events = []
     summary = run(tmp_path, events)
     trainings = [e for e in events if e[0] == "train"]
-    assert summary.trained == len(trainings) <= 1048  # at most the count of the proposal
-    assert sum(1 for e in trainings if e[2] == 100) == 768
+    # at most the count of the design: 2 x 768 searches (layers 6 or 2) + 280 after them
+    assert summary.trained == len(trainings) <= 2 * 768 + 280
+    assert sum(1 for e in trainings if e[2] == 100) == 2 * 768
     for config in ALL:
         searched = 0 if config in exp.SEARCH_FROM else len(exp.grid(config))
         assert len(rows(tmp_path, config, "search")) == searched
@@ -328,7 +329,7 @@ def test_a_dataset_with_its_own_grid(tmp_path):
     summary = search.run_fold(tmp_path, "credit-g", 0, load=fake_loader(events),
                               train=FakeTrain(events), commit="abc", log=lambda message: None)
     plan = search.search_plan(ALL, "credit-g")
-    assert sum(1 for e in events if e[0] == "train" and e[2] == 100) == len(plan) == 2260
+    assert sum(1 for e in events if e[0] == "train" and e[2] == 100) == len(plan) == 5800
     for config in ALL:
         found = res.read_records(res.result_path(tmp_path, "credit-g", config, 0))
         searched = [r["params"] for r in found if r["phase"] == "search"]
@@ -343,7 +344,7 @@ def test_a_dataset_with_its_own_grid(tmp_path):
 def test_only_some_configurations(tmp_path):
     summary = run(tmp_path, [], configs=["B0"])
     assert list(summary.winners) == ["B0"]
-    assert len(rows(tmp_path, "B1", "search")) == 48  # the parent's search is done
+    assert len(rows(tmp_path, "B1", "search")) == 96  # the parent's search is done
     assert not rows(tmp_path, "B1", "final") and len(rows(tmp_path, "B0", "final")) == 5
 
 
@@ -422,7 +423,8 @@ def test_real_results_folder_keeps_one_commit(tmp_path):
 
 def test_real_training_on_a_tiny_design(tmp_path, monkeypatch):
     for name, values in (("lr", (0.03,)), ("momentum", (0.9,)), ("weight_decay", (0.0, 1e-4)),
-                         ("units", (64,)), ("dropout", (0.2,)), ("mixup_alpha", (0.2,))):
+                         ("units", (64,)), ("layers", (6,)), ("dropout", (0.2,)),
+                         ("mixup_alpha", (0.2,))):
         monkeypatch.setitem(exp.GRID, name, values)
 
     def load(dataset, fold, final=False, numeric="standard"):

@@ -156,7 +156,7 @@ def fit(data, active, params, seed, *, curves, device="cpu", keep_swa=False):
     init_seed, batch_seed, mixup_seed, dropout_seed = random_streams(seed)
 
     model = build_mlp(data.n_features, data.n_classes, params["units"],
-                      batch_norm=batch_norm, dropout=dropout,
+                      layers=params["layers"], batch_norm=batch_norm, dropout=dropout,
                       generator=torch.Generator().manual_seed(init_seed)).to(device)
     optimizer = make_optimizer(model, params)
     scheduler = make_scheduler(optimizer)

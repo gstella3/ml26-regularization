@@ -17,7 +17,7 @@ predittori che servono alle configurazioni.
 | Regolarizzatore | Parametro | Dove | Cambia il training? |
 | --- | --- | --- | --- |
 | L2 (WD) | `weight_decay` | `make_optimizer`: `weight_decay` di SGD sui pesi dei livelli lineari | sì |
-| Dropout (DO) | `dropout` | `build_mlp`: dopo la ReLU dei livelli nascosti 2 e 4 | sì |
+| Dropout (DO) | `dropout` | `build_mlp`: dopo la ReLU dei livelli nascosti 2 e 4 (con 2 livelli: dopo il 1°) | sì |
 | Batch norm (BN) | nessuno | `build_mlp`: tra lineare e ReLU in ogni livello nascosto | sì |
 | Mix-Up (MU) | `mixup_alpha` | `fit`, su ogni batch; loss in `mixup_loss` | sì |
 | Snapshot ensembles (SE) | nessuno | `fit` copia i pesi alle `SNAPSHOT_EPOCHS` | no: sceglie il predittore |

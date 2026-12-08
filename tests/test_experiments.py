@@ -4,7 +4,8 @@ import pytest
 from regabl import experiments as exp
 from regabl.data import DATASETS, N_FOLDS, NUMERIC
 
-# Combinations per configuration, as in the table of the proposal.
+# Combinations per configuration, as in the table of the proposal (6 hidden layers; the
+# grid now also has 2 layers, docs/decisions.md 08/12: twice as many).
 PROPOSAL_GRID_SIZES = {
     "B1": 48, "B0": 12, "B0+L2": 36,
     "B1+DO": 96, "B1+BN": 48, "B1+SE": 48, "B1+SWA": 48, "B1+MU": 96,
@@ -13,9 +14,10 @@ PROPOSAL_GRID_SIZES = {
     "CT-L2": 48,
 }
 
-# Combinations on credit-g and phoneme (docs/decisions.md, 08/12), counted by hand:
+# Combinations on phoneme with 6 hidden layers (docs/decisions.md, 08/12), counted by hand:
 # 5 (lr, momentum) pairs (3 x 2 without lr 0.1 with momentum 0.9), weight decay 4 values
-# (3 positive), units 2, numeric 2, dropout 3, mixup_alpha 3.
+# (3 positive), units 2, numeric 2, dropout 3, mixup_alpha 3. credit-g has 5 values of
+# weight decay (4 positive). Every dataset: twice as many with layers 6 or 2.
 DATASET_GRID_SIZES = {
     "B1": 80, "B0": 20, "B0+L2": 60,
     "B1+DO": 240, "B1+BN": 80, "B1+SE": 80, "B1+SWA": 80, "B1+MU": 240,
@@ -45,23 +47,31 @@ def total_trainings(search_key, datasets=None):
 
 
 def test_grid_sizes_match_the_proposal():
-    assert {c: len(exp.grid(c)) for c in exp.CONFIGS} == PROPOSAL_GRID_SIZES
+    assert {c: len(exp.grid(c)) for c in exp.CONFIGS} == {
+        c: 2 * n for c, n in PROPOSAL_GRID_SIZES.items()}
     for dataset in DATASETS:
         expected = DATASET_GRID_SIZES if dataset in exp.DATASET_GRIDS else PROPOSAL_GRID_SIZES
-        assert {c: len(exp.grid(c, dataset)) for c in exp.CONFIGS} == expected
+        # credit-g: weight decay 5 values instead of 4 (4 positive instead of 3)
+        decay = {"any": 5 / 4, "positive": 4 / 3, "zero": 1} if dataset == "credit-g" else {}
+        assert {c: len(exp.grid(c, dataset)) for c in exp.CONFIGS} == {
+            c: round(2 * n * decay.get(exp.CONFIGS[c][1], 1)) for c, n in expected.items()}
 
 
 def test_totals_match_the_proposal():
     reuse = lambda c, p: (exp.SEARCH_FROM.get(c, c), p)  # noqa: E731
     share = lambda c, p: (exp.CONFIGS[c][0] - exp.PREDICTOR_ONLY, p)  # noqa: E731
     # reusing only the searches of SEARCH_FROM (B0 and B0+X from B1 and B1+X)
-    assert total_trainings(reuse) == 28_640
+    # proposal (6 layers): 28_640 and 20_960; with layers 6 or 2 twice the searches,
+    # (1152 or 768 searches x 2 + 20 x 14 after the search) x 5 folds x 4 datasets
+    assert total_trainings(reuse) == (2 * 1152 + 280) * 5 * 4 == 51_680
     # also sharing the trainings that differ only in SE and SWA
-    assert total_trainings(share) == 20_960
-    # with the grids of credit-g and phoneme: 2 datasets as in the proposal, 2 with
-    # (3500 or 2260 searches + 20 x 14 after the search) x 5 folds
-    assert total_trainings(reuse, DATASETS) == 28_640 // 2 + 2 * (3500 + 280) * 5 == 52_120
-    assert total_trainings(share, DATASETS) == 20_960 // 2 + 2 * (2260 + 280) * 5 == 35_880
+    assert total_trainings(share) == (2 * 768 + 280) * 5 * 4 == 36_320
+    # with the grids of credit-g and phoneme: 2 datasets with GRID, phoneme with
+    # 2 x (3500 or 2260) searches, credit-g with 9080 or 5800
+    assert total_trainings(reuse, DATASETS) == (51_680 // 2 + (7000 + 280) * 5
+                                                + (9080 + 280) * 5) == 109_040
+    assert total_trainings(share, DATASETS) == (36_320 // 2 + (4520 + 280) * 5
+                                                + (5800 + 280) * 5) == 72_560
 
 
 def test_dataset_grids():
@@ -70,9 +80,16 @@ def test_dataset_grids():
     assert set(exp.DATASET_GRIDS["credit-g"]["numeric"]) == set(NUMERIC)
     for dataset, grid in exp.DATASET_GRIDS.items():
         assert set(grid) <= set(exp.PARAM_NAMES)
-        assert all(list(v) == sorted(v) for name, v in grid.items() if name != "numeric")
-        assert grid["numeric"][0] == "standard"  # exact ties go to the first run's choice
+        assert all(list(v) == sorted(v) for name, v in grid.items()
+                   if name not in ("numeric", "layers"))
+        # exact ties go to the first run's choice
+        assert grid["numeric"][0] == "standard" and grid.get("layers", (6,))[0] == 6
         assert all(set(entry) <= set(exp.PARAM_NAMES) for entry in exp.EXCLUDED[dataset])
+    assert exp.GRID["layers"] == (6, 2)
+    assert exp.DATASET_GRIDS["credit-g"]["weight_decay"] == (0.0, 1e-4, 1e-3, 1e-2, 3e-2)
+    assert exp.DATASET_GRIDS["phoneme"]["dropout"] == exp.DATASET_GRIDS["phoneme"]["mixup_alpha"] \
+        == (0.05, 0.1, 0.2)
+    assert exp.PARAM_DEFAULTS["layers"] == 6  # rows saved before the parameter existed
 
 
 @pytest.mark.parametrize("dataset", DATASETS)
@@ -90,11 +107,12 @@ def test_grid_combinations_are_valid_and_distinct(config, dataset):
 
 def test_grid_order_is_fixed():
     first, second, last = exp.grid("B1")[0], exp.grid("B1")[1], exp.grid("B1")[-1]
-    assert (first["lr"], first["momentum"], first["weight_decay"], first["units"]) == (
-        0.01, 0.5, 0.0, 64)
-    assert second["units"] == 256  # the last parameter changes first
-    assert (last["lr"], last["momentum"], last["weight_decay"], last["units"]) == (
-        0.1, 0.9, 1e-2, 256)
+    assert (first["lr"], first["momentum"], first["weight_decay"], first["units"],
+            first["layers"]) == (0.01, 0.5, 0.0, 64, 6)
+    # the last parameter with more than one value changes first
+    assert (second["units"], second["layers"]) == (64, 2)
+    assert (last["lr"], last["momentum"], last["weight_decay"], last["units"],
+            last["layers"]) == (0.1, 0.9, 1e-2, 256, 2)
 
 
 def test_weight_decay_rules():
