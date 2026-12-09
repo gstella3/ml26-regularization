@@ -19,6 +19,8 @@ TASK_IDS = {
     "phoneme": 233103,
     "mfeat-factors": 233093,
     "cnae-9": 233108,
+    "adult": 233099,
+    "bank-marketing": 233110,
 }
 DATASETS = tuple(TASK_IDS)
 
@@ -28,6 +30,8 @@ EXPECTED_SHAPES = {
     "phoneme": (5404, 5, 2),
     "mfeat-factors": (2000, 216, 10),
     "cnae-9": (1080, 856, 9),
+    "adult": (48842, 14, 2),
+    "bank-marketing": (45211, 16, 2),
 }
 
 N_FOLDS = 5

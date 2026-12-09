@@ -25,7 +25,7 @@ def retrained(fake, out):
 def test_main_table(fake):
     main = figures.main_table(fake.tables["summary"])
     assert list(main.index) == [*an.CONFIGS, *figures.PAPER_ROWS]
-    assert len(main.columns) == 4 * 4
+    assert len(main.columns) == len(DATASETS) * 4
     assert main.loc["B0+SWA", ("cnae-9", "Paper")] == "50.0"   # 87.5 - 37.5
     assert main.loc["B0+L2", ("credit-g", "Paper")] == "69.3"  # 69.41 - 0.11 (WD)
     assert main.loc["B1", ("credit-g", "Paper")] == ""         # no counterpart in the paper
@@ -43,7 +43,7 @@ def test_main_table(fake):
 def test_compact_table_and_chosen_rows(fake):
     summary = fake.tables["summary"]
     compact = figures.main_table(summary, compact=True)
-    assert len(compact.columns) == 4 * 2
+    assert len(compact.columns) == len(DATASETS) * 2
     assert set(compact.columns.get_level_values(1)) == {"Test", "Paper"}
     rows = ["B0", "CT", "XGB", "Paper: XGBoost"]
     chosen = figures.main_table(summary, rows, compact=True)

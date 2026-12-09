@@ -38,7 +38,7 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
     │   ├── colab_runner.ipynb        solo per avviare i run su Colab
-    │   └── mac_runner.ipynb          run sul Mac, curve e analisi dei 4 dataset in results/real
+    │   └── mac_runner.ipynb          run sul Mac, curve e analisi dei 6 dataset in results/real6
     ├── tests/                        test con pytest
     └── results/                      risultati e analisi (tutta la cartella è fuori da Git)
 
@@ -96,7 +96,7 @@ Esperimenti (solo da codice salvato con commit; dettagli in [docs/search.md](doc
 
 | Opzione | Significato | Default |
 | --- | --- | --- |
-| `--datasets phoneme cnae-9` | quali dataset | tutti e 4 |
+| `--datasets phoneme cnae-9` | quali dataset | tutti e 6 |
 | `--folds 0 1` | quali turni | tutti (0-4) |
 | `--models xgb` / `mlp` | quali modelli; in ogni turno XGBoost gira prima dell'MLP | entrambi |
 | `--jobs 8` | processi in parallelo, uno per dataset e turno | 1 |
@@ -120,7 +120,8 @@ Analisi (si ferma se manca un run; file scritti e opzioni in [docs/analysis.md](
 
 I risultati veri dei 4 dataset stanno in `results/real` (run, curve riaddestrate, analisi; i
 run precedenti sono in `results/old`): vedi `notebooks/mac_runner.ipynb` e
-[docs/decisions.md](docs/decisions.md) (08/12).
+[docs/decisions.md](docs/decisions.md) (08/12). Su questo ramo (`feature/new-datasets`) il
+notebook scrive in `results/real6`, con adult e bank-marketing (decisions.md, 09/12).
 
 In VS Code: `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv`.
 

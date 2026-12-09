@@ -258,7 +258,7 @@ def test_too_few_folds_or_no_dataset_is_not_evaluable(fake):
 
 def test_paper_comparison(fake):
     table = fake.tables["paper_comparison"].set_index(["dataset", "label"])
-    assert len(table) == 4 * 6
+    assert len(table) == len(DATASETS) * 6
     swa = table.loc[("cnae-9", "SWA")]
     assert swa["same_sign"] and not swa["compatible"]   # -30 against -37.5, threshold ~6.6
     assert table.loc[("cnae-9", "MU")]["compatible"]     # +6 against +6.94
@@ -299,12 +299,14 @@ def test_chosen_values(fake):
     b1 = wins[(wins.config == "B1") & (wins.dataset == "credit-g")]
     row = get(chosen, dataset="credit-g", config="B1", parameter="lr", value=0.01)
     assert row["count"] == (b1["lr"] == 0.01).sum() and row["n_winners"] == 5
-    assert get(chosen, dataset="all", config="B1", parameter="lr", value=0.01)["n_winners"] == 20
+    assert get(chosen, dataset="all", config="B1", parameter="lr",
+               value=0.01)["n_winners"] == 5 * len(DATASETS)
     rate = chosen[(chosen.config == "B1+DO") & (chosen.parameter == "dropout")]
     wide = set(exp.DATASET_GRIDS["credit-g"]["dropout"])
     assert set(rate[rate.dataset == "cnae-9"]["value"]) == set(exp.GRID["dropout"])
     assert set(rate[rate.dataset == "credit-g"]["value"]) == wide
-    every = set(exp.GRID["dropout"]).union(*(g["dropout"] for g in exp.DATASET_GRIDS.values()))
+    every = set(exp.GRID["dropout"]).union(*(g.get("dropout", ())
+                                             for g in exp.DATASET_GRIDS.values()))
     assert set(rate[rate.dataset == "all"]["value"]) == every  # every value of every grid
 
 
@@ -327,8 +329,10 @@ def test_grid_boundary_only_for_parameters_with_three_values(fake):
     row = get(bound, dataset="all", config="B1", parameter="lr")
     assert (row["low"], row["high"]) == (0.01, 0.1)
     assert row["at_high"] == (b1["lr"] == 0.1).sum()
+    three = [d for d in DATASETS if len(exp.DATASET_GRIDS.get(d, {}).get("dropout", ())) >= 3]
+    assert three == ["credit-g", "phoneme"]
     assert get(bound, dataset="all", config="CT", parameter="dropout")["n_winners"] == len(
-        wins[(wins.config == "CT") & wins.winner & wins.dataset.isin(list(exp.DATASET_GRIDS))])
+        wins[(wins.config == "CT") & wins.winner & wins.dataset.isin(three)])
     assert get(bound, dataset="credit-g", config="B1+BN", parameter="lr")["n_winners"] == 4
 
 

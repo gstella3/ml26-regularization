@@ -149,7 +149,7 @@ predittore finale nelle curve è la validazione della vincente, in media sui tur
 
 **Test** (`tests/test_analysis.py`, `tests/test_figures.py`). I risultati finti
 (`tests/fake_results.py`) sono scritti dal protocollo vero (`search.run_fold` e `xgb.run_fold`)
-con addestramenti finti, sull'intero disegno: 4 dataset, 5 turni, 21 configurazioni e XGBoost.
+con addestramenti finti, sull'intero disegno: 6 dataset, 5 turni, 21 configurazioni e XGBoost.
 Effetti noti: SWA −30 su mfeat-factors e cnae-9, Mix-Up +6 e cocktail +8 su cnae-9, XGBoost +5 su
 cnae-9, un confronto rumoroso su credit-g. Su credit-g ci sono anche run divergenti: tutti i run di
 una configurazione in un turno, le riesecuzioni con un seed, un seed finale, tutti i seed finali
@@ -182,6 +182,8 @@ Figura 3 e Figura 6 (frequenze di scelta), Tabella 9 (classi e numero di istanze
 valori di `paper.py` (Tabella 2 e Tabella 11) sono stati ricontrollati anche sull'estratto in
 `docs/reference/`: coincidono. Il conteggio delle feature in Tabella 9 comprende il target
 (credit-g 21, phoneme 6, mfeat 217, cnae-9 857): nel progetto sono 20, 5, 216, 856 in ingresso.
+Le righe di adult e bank-marketing (aggiunte il 09/12) vengono dall'estratto e non sono ancora
+controllate sul PDF; `SE_DIFFERENCE` è calcolato con la stessa approssimazione (0,7 e 1,0).
 
 ## 9. Limiti e punti aperti
 

@@ -15,10 +15,13 @@ informazione da validazione o test verso l'addestramento attraverso le statistic
 | phoneme | 233103 | 5404 | 5 | 2 | 3818 / 1586 |
 | mfeat-factors | 233093 | 2000 | 216 | 10 | 200 per classe |
 | cnae-9 | 233108 | 1080 | 856 | 9 | 120 per classe |
+| adult | 233099 | 48842 | 14 | 2 | 37155 / 11687 |
+| bank-marketing | 233110 | 45211 | 16 | 2 | 39922 / 5289 |
 
 I task ID sono quelli della Tabella 9 di Kadra et al. (2021). La distribuzione delle
 classi è quella riportata nella proposta di progetto.
-I dataset sono stati scelti conoscendo i risultati del paper.
+I dataset sono stati scelti conoscendo i risultati del paper; adult e bank-marketing sono
+stati aggiunti il 09/12 ([decisions.md](decisions.md)).
 
 ## 3. Interfaccia
 
@@ -27,7 +30,7 @@ I dataset sono stati scelti conoscendo i risultati del paper.
 
 | Argomento | Valori |
 | --- | --- |
-| `dataset` | `credit-g`, `phoneme`, `mfeat-factors`, `cnae-9` |
+| `dataset` | `credit-g`, `phoneme`, `mfeat-factors`, `cnae-9`, `adult`, `bank-marketing` |
 | `fold` | 0-4 |
 | `final` | `False`: training / validazione. `True`: training + validazione / test |
 | `numeric` | trasformazione delle numeriche (`NUMERIC`): `standard` o `quantile` (sezione 4.3) |
@@ -120,7 +123,7 @@ salvataggio e controllo dei file di split; standardizzazione delle numeriche, on
 binarie e assenza di NaN; nessuna influenza di validazione e test sui dati di
 addestramento; composizione del caso `final`; categorie non viste; pesi di classe;
 argomenti non validi; interfaccia di `fake_fold`. Con `RUN_OPENML_TESTS=1` anche il
-caricamento reale dei quattro dataset.
+caricamento reale dei sei dataset.
 
     pytest tests/test_data.py
     RUN_OPENML_TESTS=1 pytest tests/test_data.py

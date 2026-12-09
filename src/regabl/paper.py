@@ -2,6 +2,8 @@
 
 Checked against the PDF (arXiv 2106.11189v2): Table 2 (MLP, XGB., MLP+C),
 Table 11 (all columns used), Figure 3 and Figure 6 (selection counts), Table 9 (classes).
+The rows of adult and bank-marketing come from the extract in docs/reference and are
+not yet checked against the PDF.
 SE_DIFFERENCE is not from the paper: it is our own binomial approximation.
 """
 VERIFIED = True
@@ -13,11 +15,14 @@ TABLE11_EFFECTS = {
     "phoneme":       {"WD": -0.77, "DO": +0.88, "SE": -0.48, "BN": -0.49, "SWA": -0.29,  "MU": -0.39, "COCKTAIL": -0.89},
     "mfeat-factors": {"WD": +0.25, "DO": +0.25, "SE": 0.00,  "BN": +0.75, "SWA": -28.50, "MU": +0.25, "COCKTAIL": +0.25},
     "cnae-9":        {"WD": +4.17, "DO": +3.24, "SE": +0.46, "BN": +3.70, "SWA": -37.50, "MU": +6.94, "COCKTAIL": +8.33},
+    "adult":         {"WD": +0.10, "DO": +1.63, "SE": +1.34, "BN": +1.03, "SWA": -0.51,  "MU": +1.78, "COCKTAIL": +5.55},
+    "bank-marketing": {"WD": -5.74, "DO": +5.06, "SE": +5.32, "BN": -5.50, "SWA": -11.15, "MU": -3.99, "COCKTAIL": +7.91},
 }
 
 # Standard error of a difference of two networks on the paper's single test split
 # (binomial approximation per class, times sqrt(2); see docs/proposal.md).
-SE_DIFFERENCE = {"credit-g": 5.1, "phoneme": 1.6, "mfeat-factors": 1.0, "cnae-9": 3.3}
+SE_DIFFERENCE = {"credit-g": 5.1, "phoneme": 1.6, "mfeat-factors": 1.0, "cnae-9": 3.3,
+                 "adult": 0.7, "bank-marketing": 1.0}
 
 # Table 2: balanced accuracy (%) of reference methods.
 TABLE2 = {
@@ -25,6 +30,8 @@ TABLE2 = {
     "phoneme":       {"MLP": 87.51, "XGBoost": 87.97, "MLP+cocktail": 86.62},
     "mfeat-factors": {"MLP": 97.75, "XGBoost": 98.00, "MLP+cocktail": 98.00},
     "cnae-9":        {"MLP": 87.50, "XGBoost": 94.91, "MLP+cocktail": 95.83},
+    "adult":         {"MLP": 76.89, "XGBoost": 79.82, "MLP+cocktail": 82.44},
+    "bank-marketing": {"MLP": 78.08, "XGBoost": 72.66, "MLP+cocktail": 85.99},
 }
 
 # How often the paper's search picks each regularizer (Figure 3, % of 40 datasets).

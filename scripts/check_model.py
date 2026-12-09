@@ -140,16 +140,16 @@ def params_for(regs, size):
             "mixup_alpha": 0.2 if "MU" in regs else None}
 
 
-def check_timing():
+def check_timing(datasets=DATASETS):
     torch.set_num_threads(1)
-    jobs = {dataset: one_fold_trainings(dataset) for dataset in DATASETS}
+    jobs = {dataset: one_fold_trainings(dataset) for dataset in datasets}
     n_runs = {dataset: sum(weight for *_, weight in found) for dataset, found in jobs.items()}
     print("trainings per fold: " + ", ".join(f"{d} {n:.0f}" for d, n in n_runs.items())
           + f"; in all: {sum(n_runs.values()) * N_FOLDS:.0f}")
     kinds = sorted({(regs, size) for found in jobs.values() for regs, size, *_ in found},
                    key=lambda k: (sorted(k[0]), k[1]))
     total = 0.0
-    for dataset in DATASETS:
+    for dataset in datasets:
         data = fake_fold(dataset, 0)
         final = fake_fold(dataset, 0, final=True)
         seconds = {}
@@ -172,9 +172,13 @@ def check_timing():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("check", choices=["sklearn", "b0grid", "timing"])
+    parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS),
+                        help="timing only: the datasets to measure")
     args = parser.parse_args()
     start = time.perf_counter()
-    {"sklearn": check_sklearn, "b0grid": check_b0grid, "timing": check_timing}[args.check]()
+    checks = {"sklearn": check_sklearn, "b0grid": check_b0grid,
+              "timing": lambda: check_timing(args.datasets)}
+    checks[args.check]()
     print(f"({time.perf_counter() - start:.0f} s, torch {torch.__version__})")
 
 
