@@ -156,15 +156,13 @@ def _signed(value):
     return "0.0" if text in ("+0.0", "-0.0") else text
 
 
-def plot_matrix(comp, hyp, path, n_folds, datasets=None):
+def plot_matrix(comp, path, n_folds, datasets=None):
     """Effect of each regularizer on B0, and of the cocktail, as a matrix (rows: B0+X and
     CT; columns: datasets), like the paper's Table 11. Each cell: our effect, its 95%
     interval and the paper's effect; color = our effect (blue better than B0, orange
-    worse); the five cells of H1 and H2 are framed, with their outcome."""
+    worse). The outcomes of H1 and H2 are in hypotheses.md, not in the figure."""
     cmap = LinearSegmentedColormap.from_list("effect", [ORANGE, "white", OURS])
     norm = TwoSlopeNorm(vmin=-MATRIX_CLIP, vcenter=0, vmax=MATRIX_CLIP)
-    outcomes = {(r["dataset"], r["comparison"]): f"{r['hypothesis']}: {r['outcome']}"
-                for _, r in hyp.iterrows()}
     rows = comp[comp["group"].isin(["single", "cocktail"])]
     datasets = _datasets(rows, datasets)
     fig = Figure(figsize=(1.4 + 2.0 * len(datasets), 6.6), layout="constrained")
@@ -182,19 +180,13 @@ def plot_matrix(comp, hyp, path, n_folds, datasets=None):
         for j, dataset in enumerate(datasets):
             row = _row(rows[rows["group"] == group], dataset, label)
             effect = paper.TABLE11_EFFECTS[dataset]["COCKTAIL" if cocktail else label]
-            comparison = "CT - B0" if cocktail else f"B0+{label} - B0"
-            tag = outcomes.get((dataset, comparison)) if an.hypothesis_of(
-                dataset, group, label) else None
             diff = math.nan if row is None else row["diff"]
             known = not math.isnan(diff)
             color = cmap(norm(np.clip(diff, -MATRIX_CLIP, MATRIX_CLIP))) if known else "#f2f2f2"
             ax.add_patch(Rectangle((j + 0.03, y + 0.04), 0.94, 0.92, facecolor=color,
-                                   edgecolor=INK if tag else "none", linewidth=1.6 if tag else 0))
+                                   edgecolor="none", linewidth=0))
             dark = known and abs(diff) > 0.7 * MATRIX_CLIP
             ink, muted = ("white", "white") if dark else (INK, MUTED)
-            if tag:
-                ax.text(j + 0.08, y + 0.15, tag, ha="left", va="center", fontsize=8,
-                        color=ink, fontweight="bold")
             ax.text(j + 0.5, y + 0.4, _signed(diff) if known else "n/a", ha="center",
                     va="center", fontsize=13, color=ink)
             if known and not math.isnan(row["lo"]):
@@ -209,8 +201,8 @@ def plot_matrix(comp, hyp, path, n_folds, datasets=None):
     ax.plot([0, len(datasets)], [len(MATRIX_ROWS) - 1 + 0.125] * 2, color=MUTED, linewidth=0.8)
     fig.text(0.5, 0, "Each cell: our effect vs B0 (points of balanced accuracy), its 95% "
              "interval, the paper's effect (Table 11; its cocktail has 13 regularizers, ours 6)."
-             f"\nBlue: better than B0, orange: worse (color capped at ±{MATRIX_CLIP}). Framed: "
-             f"H1 and H2, outcome with margin ±{an.MARGIN:g}.", ha="center", va="top",
+             f"\nBlue: better than B0, orange: worse (color capped at ±{MATRIX_CLIP}).",
+             ha="center", va="top",
              fontsize=9, color=MUTED)
     return _save(fig, path)
 
@@ -386,8 +378,7 @@ def make_all(out, tables, compact_configs=None, curves_all=None):
                                                           compact=True))):
         (out / f"{name}.md").write_text(table_markdown(table, TABLE_NOTE))
         table.to_csv(out / f"{name}.csv")
-    written = [plot_matrix(comp, tables["hypotheses"], out / "effects_matrix",
-                           len(tables["folds"]))]
+    written = [plot_matrix(comp, out / "effects_matrix", len(tables["folds"]))]
     if curves_all is None or not Path(curves_all).exists():
         warnings.warn("no retrained curves (scripts/retrain_curves.py): no learning curves")
         return written

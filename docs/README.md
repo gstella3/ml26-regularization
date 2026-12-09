@@ -14,7 +14,7 @@ Indice e stato dei lavori. Ultimo aggiornamento: 08/12/2026.
 | [analysis.md](analysis.md) | `analysis.py`, `figures.py`, `paper.py`, `retrain.py`, `run_analysis.py`, `retrain_curves.py`: controlli, confronti, ipotesi, tempi, figure, curve di tutte le configurazioni | implementato e testato |
 
 Primo e secondo run in `results/old` (il secondo in `results/old/real2`), superati; terzo run, con la profondità
-della rete nella griglia, in `results/real`, da lanciare ([decisions.md](decisions.md), 08/12).
+della rete nella griglia, in `results/real`, completo il 09/12 ([decisions.md](decisions.md), 08/12).
 
 `reference/` contiene la specifica di consegna e l'estratto del paper: non si modificano.
 
