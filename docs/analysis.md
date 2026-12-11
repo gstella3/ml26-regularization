@@ -139,7 +139,7 @@ Quali mettere nel poster lo decidono gli studenti.
 | `main_table.md/.csv` | configurazioni e righe del paper; per dataset Train, Val, Test (media ± dev. standard tra turni) e Paper; `[n/N]` se solo n turni su N hanno un valore |
 | `main_table_compact.md/.csv` | come sopra, solo Test e Paper; righe di `COMPACT_ROWS` (o di `--compact-configs`) |
 | `effects_matrix` | effetti su B0, come differenza, per le stesse coppie regolarizzatore × dataset della Tabella 11 (righe B0+L2 … B0+MU e CT): per cella effetto nostro, intervallo al 95% ed effetto del paper; colore arancione (peggio di B0) o blu (meglio); gli esiti di H1 e H2 sono solo in `hypotheses.md` |
-| `curves_<dataset>` | uno per dataset: loss e balanced accuracy per epoca delle vincenti della baseline B0 (`CURVE_REFERENCE`) e delle 2 configurazioni dell'MLP con la balanced accuracy di validazione più alta (`best_on_validation`: media sui turni della validazione delle vincenti, colonna `val_bacc` di `summary`; solo configurazioni con una vincente in ogni turno; a parità a 10 decimali vince quella che viene prima in `CONFIGS`; il test non entra), dalle curve riaddestrate (sezione 9): media ± dev. standard sui 4 seed di selezione delle vincenti di tutti i turni, cioè 20 run (banda limitata ai valori possibili), restart alle epoche 15 e 45, punto del predittore finale. Senza curve riaddestrate non viene scritta |
+| `curves_<dataset>` | uno per dataset: loss e balanced accuracy per epoca delle vincenti della baseline B0 (`CURVE_REFERENCE`) e delle 2 configurazioni dell'MLP con la balanced accuracy di validazione più alta (`best_on_validation`: media sui turni della validazione delle vincenti, colonna `val_bacc` di `summary`; solo configurazioni con una vincente in ogni turno; a parità a 10 decimali vince quella che viene prima in `CONFIGS`; il test non entra), dalle curve riaddestrate (sezione 9), dall'epoca 0: media ± dev. standard sui 4 seed di selezione delle vincenti di tutti i turni, cioè 20 run (banda limitata ai valori possibili), restart alle epoche 15 e 45, punto del predittore finale. Senza curve riaddestrate non viene scritta |
 
 Nella tabella, il valore del paper per `B0` è la rete senza regolarizzazione della Tabella 2, per
 `B0+X` lo stesso valore più l'effetto di X nella Tabella 11 (per `B0+L2`, la colonna WD). Il
@@ -203,6 +203,10 @@ configurazioni `scripts/retrain_curves.py` riaddestra i 4 run di selezione della
 100-103) con gli stessi argomenti di `search.run_fold`, e scrive le curve in
 `<root>/retrained/curves/`. Il test non viene mai caricato. Lo script si rifiuta di partire se il
 codice di training è cambiato rispetto al commit in `DATA_KIND`. I turni già fatti si saltano.
+
+Le curve riaddestrate partono dall'epoca 0: la rete del run prima del training, costruita con lo
+stesso seed di inizializzazione (`initial_point`); la curva `epoch` dà i numeri delle epoche. Le
+curve salvate dai run partono dall'epoca 1, e il confronto con queste salta l'epoca 0.
 
 Su CPU il training è deterministico sulla stessa macchina. Per questo `retrain_check.csv` riporta,
 per ogni turno, la differenza massima tra i run riaddestrati e quelli salvati: metriche di

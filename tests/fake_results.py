@@ -95,6 +95,14 @@ class FakeMLP:
         return tr.RunResult(metrics, history, diverged, EPOCHS, seconds(regs, data.final))
 
 
+INITIAL_POINT = {"train_loss": 1.5, "train_bacc": 0.5, "val_loss": 1.6, "val_bacc": 0.45}
+
+
+def initial_point(data, regs, params, seed, device="cpu"):
+    """Stands in for retrain.initial_point: the fake curves at epoch 0."""
+    return dict(INITIAL_POINT)
+
+
 class FakeXGB:
     """Stands in for xgb.train_run."""
 

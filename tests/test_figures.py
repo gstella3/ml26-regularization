@@ -16,7 +16,8 @@ from test_analysis import run_script, script
 def retrained(fake, out):
     """Curves of every configuration for the fake results, as scripts/retrain_curves.py."""
     checks = [retrain.retrain_fold(fake.root, out, d, f, load=fake_results.loader,
-                                   train=fake_results.FakeMLP())
+                                   train=fake_results.FakeMLP(),
+                                   initial=fake_results.initial_point)
               for d in DATASETS for f in range(N_FOLDS)]
     pd.DataFrame(retrain.check_rows(checks)).to_csv(out / retrain.CHECK_FILE, index=False)
     return out

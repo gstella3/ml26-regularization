@@ -228,8 +228,9 @@ def curve_stats(root, dataset, config, folds, wins):
     """Curves of the winner of `config` in one fold or in each of `folds`: mean and sd per
     epoch over all their selection runs (4 seeds per fold), the mean over those folds of
     the winner's validation balanced accuracy (fraction: the final predictor of SE/SWA),
-    the number of runs and of folds used. Folds without a winner or curves are left out;
-    None if no fold has them."""
+    the number of runs and of folds used. stats["epoch"] holds the epoch numbers (from 0
+    for the retrained curves, from 1 for those the runs saved). Folds without a winner or
+    curves are left out; None if no fold has them."""
     rows, finals = [], []
     for fold in _folds(folds):
         winner = _winner(wins, dataset, config, fold)
@@ -243,12 +244,17 @@ def curve_stats(root, dataset, config, folds, wins):
             finals.append(winner["val_bacc"] / 100)
     if not rows:
         return None
+    starts = {int(r["epoch"][0]) if "epoch" in r else 1 for r in rows}
+    if len(starts) > 1:
+        raise ValueError(f"curves of {dataset}/{config} start at different epochs")
+    first = starts.pop()
     length = min(len(r[res.CURVE_KEYS[0]]) for r in rows)
     curves = {name: np.array([r[name][:length] for r in rows], dtype=float)
               for name in res.CURVE_KEYS}
     stats = {name: (np.nanmean(v, axis=0),
                     np.nanstd(v, axis=0, ddof=1) if len(v) > 1 else np.zeros(length))
              for name, v in curves.items()}
+    stats["epoch"] = (np.arange(first, first + length, dtype=float), np.zeros(length))
     return stats, float(np.mean(finals)), len(rows), len(finals)
 
 
@@ -296,14 +302,14 @@ def plot_curves(root, dataset, folds, path, wins, configs, labels=None, note="")
         for ax, metric in zip(axes, ("loss", "bacc")):
             for split, style in (("train", "-"), ("val", "--")):
                 mean, sd = curves[f"{split}_{metric}"]
-                epochs = np.arange(1, len(mean) + 1)
+                epochs = curves["epoch"][0]
                 ax.plot(epochs, mean, color=colors[config], linestyle=style, linewidth=2)
                 # the band stays within the possible values: loss >= 0, accuracy <= 1
                 high = np.minimum(mean + sd, 1) if metric == "bacc" else mean + sd
                 ax.fill_between(epochs, np.maximum(mean - sd, 0), high, color=colors[config],
                                 alpha=0.15, linewidth=0)
             if metric == "bacc":
-                ax.scatter([len(mean)], [final_val], color=colors[config], marker="D", s=40,
+                ax.scatter([epochs[-1]], [final_val], color=colors[config], marker="D", s=40,
                            zorder=4)
     if not found:
         raise ValueError(f"no curves at all for {dataset}, {_fold_label(folds)}")

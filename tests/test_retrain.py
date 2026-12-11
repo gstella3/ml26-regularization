@@ -1,19 +1,24 @@
 """Curves of every configuration by retraining (retrain.py), on the fake results of
 conftest: the fake trainings are deterministic, as the real ones on one machine."""
 import math
+from dataclasses import replace
 
 import pytest
 
 import fake_results
 from regabl import experiments as exp
+from regabl import figures
 from regabl import results as res
 from regabl import retrain
+from regabl import train as tr
+from regabl.data import fake_fold
+
+FAKE = {"load": fake_results.loader, "initial": fake_results.initial_point}
 
 
 def test_every_winner_gets_its_four_selection_runs(fake, tmp_path):
     train = fake_results.FakeMLP()
-    check = retrain.retrain_fold(fake.root, tmp_path, "cnae-9", 1, load=fake_results.loader,
-                                 train=train)
+    check = retrain.retrain_fold(fake.root, tmp_path, "cnae-9", 1, train=train, **FAKE)
     winners = fake.built.winners[("cnae-9", 1)]
     mlp = [c for c in exp.CONFIGS if winners.get(c) is not None]
     assert len(mlp) == len(exp.CONFIGS)
@@ -30,15 +35,19 @@ def test_every_winner_gets_its_four_selection_runs(fake, tmp_path):
         old = {r["seed"]: r for r in res.read_curves(fake.root, "cnae-9", config, 1)
                if r["params"] == winners[config]}
         for row in res.read_curves(tmp_path, "cnae-9", config, 1):
-            assert all(row[k] == old[row["seed"]][k] for k in res.CURVE_KEYS)
+            assert all(row[k][1:] == old[row["seed"]][k] for k in res.CURVE_KEYS)
+    # every retrained curve starts at epoch 0, with the network before training
+    for config in mlp:
+        for row in res.read_curves(tmp_path, "cnae-9", config, 1):
+            assert row["epoch"] == list(range(fake_results.EPOCHS + 1))
+            assert {k: row[k][0] for k in res.CURVE_KEYS} == fake_results.INITIAL_POINT
 
 
 def test_done_folds_are_skipped(fake, tmp_path):
-    retrain.retrain_fold(fake.root, tmp_path, "phoneme", 0, load=fake_results.loader,
-                         train=fake_results.FakeMLP())
+    retrain.retrain_fold(fake.root, tmp_path, "phoneme", 0, train=fake_results.FakeMLP(),
+                         **FAKE)
     again = fake_results.FakeMLP()
-    check = retrain.retrain_fold(fake.root, tmp_path, "phoneme", 0,
-                                 load=fake_results.loader, train=again)
+    check = retrain.retrain_fold(fake.root, tmp_path, "phoneme", 0, train=again, **FAKE)
     assert check.skipped and again.trainings == 0
     assert len(res.read_curves(tmp_path, "phoneme", "B0", 0)) == 4  # not appended twice
     assert retrain.check_rows([check]) == []
@@ -46,8 +55,8 @@ def test_done_folds_are_skipped(fake, tmp_path):
 
 def test_no_winner_no_curves(fake, tmp_path):
     # credit-g fold 3: every run of BN alone diverges, so B0+BN and B1+BN have no winner
-    retrain.retrain_fold(fake.root, tmp_path, "credit-g", 3, load=fake_results.loader,
-                         train=fake_results.FakeMLP())
+    retrain.retrain_fold(fake.root, tmp_path, "credit-g", 3, train=fake_results.FakeMLP(),
+                         **FAKE)
     for config in ("B0+BN", "B1+BN"):
         assert not res.result_path(tmp_path, "credit-g", config, 3, kind="curves").exists()
     assert res.read_curves(tmp_path, "credit-g", "CT", 3)
@@ -62,13 +71,39 @@ def test_differences_from_the_saved_runs_are_reported(fake, tmp_path):
             run.history["val_bacc"] = [v + 0.02 for v in run.history["val_bacc"]]
             return run
 
-    check = retrain.retrain_fold(fake.root, tmp_path, "mfeat-factors", 2,
-                                 load=fake_results.loader, train=Shifted())
+    check = retrain.retrain_fold(fake.root, tmp_path, "mfeat-factors", 2, train=Shifted(),
+                                 **FAKE)
     assert check.max_diff["bacc"] == pytest.approx(0.01)
     assert check.max_diff["loss"] == pytest.approx(0.01)
     assert check.curve_diff == pytest.approx(0.02, abs=1e-3)  # curves keep 4 digits
     row = retrain.check_rows([check])[0]
     assert row["dataset"] == "mfeat-factors" and row["fold"] == 2
+
+
+def test_epoch_zero_is_the_network_before_training():
+    # learning rate 0 and no BatchNorm: the weights never change, so the curves of the
+    # training stay at the values of epoch 0
+    data = fake_fold("credit-g", 0)
+    data = replace(data, X_train=data.X_train[:200], y_train=data.y_train[:200])
+    regs = exp.CONFIGS["B0"][0]
+    params = {**exp.grid("B0")[0], "lr": 0.0}
+    run = tr.train_run(data, regs, params, 101, curves=True)
+    point = retrain.initial_point(data, regs, params, 101)
+    assert {k: run.history[k][-1] for k in res.CURVE_KEYS} == point
+    # with Dropout and BatchNorm the network is built from the same seed as well
+    ct = {**exp.grid("CT")[0], "lr": 0.0}
+    point = retrain.initial_point(data, exp.CONFIGS["CT"][0], ct, 101)
+    assert all(math.isfinite(v) for v in point.values())
+
+
+def test_curves_figure_starts_at_epoch_zero(fake, tmp_path):
+    retrain.retrain_fold(fake.root, tmp_path, "cnae-9", 1, train=fake_results.FakeMLP(), **FAKE)
+    wins = fake.tables["winners"]
+    curves, *_ = figures.curve_stats(tmp_path, "cnae-9", "CT", 1, wins)
+    assert list(curves["epoch"][0]) == list(range(fake_results.EPOCHS + 1))
+    assert curves["val_bacc"][0][0] == pytest.approx(fake_results.INITIAL_POINT["val_bacc"])
+    saved, *_ = figures.curve_stats(fake.root, "cnae-9", "CT", 1, wins)  # the runs' curves
+    assert list(saved["epoch"][0]) == list(range(1, fake_results.EPOCHS + 1))
 
 
 def test_gap():
