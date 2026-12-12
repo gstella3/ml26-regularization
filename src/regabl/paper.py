@@ -2,8 +2,8 @@
 
 Checked against the PDF (arXiv 2106.11189v2): Table 2 (MLP, XGB., MLP+C),
 Table 11 (all columns used), Figure 3 and Figure 6 (selection counts), Table 9 (classes).
-The rows of adult and bank-marketing come from the extract in docs/reference and are
-not yet checked against the PDF.
+The rows of adult and bank-marketing come from the extract in docs/reference: in Table 2
+they are checked against the arXiv HTML version (ar5iv), in Table 11 not yet.
 SE_DIFFERENCE is not from the paper: it is our own binomial approximation.
 """
 VERIFIED = True
