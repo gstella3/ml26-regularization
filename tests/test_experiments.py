@@ -26,18 +26,17 @@ DATASET_GRID_SIZES = {
     "CT-L2": 180,
 }
 
-# Combinations on adult and bank-marketing (docs/decisions.md, 09/12), counted by hand:
-# lr 3 values, momentum 0.9 only, weight decay 4 (3 positive), units 256 only, layers 2,
-# dropout 2, mixup_alpha 2.
-LARGE_GRID_SIZES = {
+# Combinations on mfeat-factors, cnae-9, adult and bank-marketing (docs/decisions.md, 09/12
+# and 12/12), counted by hand: lr 3 values, momentum 0.9 only, weight decay 4 (3 positive),
+# units 256 only, layers 2, dropout 2, mixup_alpha 2.
+FIXED_GRID_SIZES = {
     "B1": 24, "B0": 6, "B0+L2": 18,
     "B1+DO": 48, "B1+BN": 24, "B1+SE": 24, "B1+SWA": 24, "B1+MU": 48,
     "B0+DO": 12, "B0+BN": 6, "B0+SE": 6, "B0+SWA": 6, "B0+MU": 12,
     "CT": 72, "CT-DO": 36, "CT-BN": 72, "CT-SE": 72, "CT-SWA": 72, "CT-MU": 36,
     "CT-L2": 24,
 }
-LARGE = ("adult", "bank-marketing")
-FIRST_FOUR = ("credit-g", "phoneme", "mfeat-factors", "cnae-9")
+FIXED = ("mfeat-factors", "cnae-9", "adult", "bank-marketing")  # momentum and units fixed
 
 
 def frozen(params):
@@ -52,7 +51,7 @@ def total_trainings(search_key, datasets=None):
     after_search = (exp.RERUN_TOP * len(exp.PHASE_SEEDS["rerun"])
                     + len(exp.PHASE_SEEDS["final"]))
     total = 0
-    for dataset in datasets or [None] * len(FIRST_FOUR):
+    for dataset in datasets or [None] * 4:
         searches = {search_key(config, frozen(params))
                     for config in exp.CONFIGS for params in exp.grid(config, dataset)}
         total += (len(searches) + len(exp.CONFIGS) * after_search) * N_FOLDS
@@ -63,10 +62,10 @@ def test_grid_sizes_match_the_proposal():
     assert {c: len(exp.grid(c)) for c in exp.CONFIGS} == {
         c: 2 * n for c, n in PROPOSAL_GRID_SIZES.items()}
     for dataset in DATASETS:
-        if dataset in LARGE:
-            assert {c: len(exp.grid(c, dataset)) for c in exp.CONFIGS} == LARGE_GRID_SIZES
+        if dataset in FIXED:
+            assert {c: len(exp.grid(c, dataset)) for c in exp.CONFIGS} == FIXED_GRID_SIZES
             continue
-        expected = DATASET_GRID_SIZES if dataset in exp.DATASET_GRIDS else PROPOSAL_GRID_SIZES
+        expected = DATASET_GRID_SIZES
         # credit-g: weight decay 5 values instead of 4 (4 positive instead of 3)
         decay = {"any": 5 / 4, "positive": 4 / 3, "zero": 1} if dataset == "credit-g" else {}
         assert {c: len(exp.grid(c, dataset)) for c in exp.CONFIGS} == {
@@ -82,19 +81,19 @@ def test_totals_match_the_proposal():
     assert total_trainings(reuse) == (2 * 1152 + 280) * 5 * 4 == 51_680
     # also sharing the trainings that differ only in SE and SWA
     assert total_trainings(share) == (2 * 768 + 280) * 5 * 4 == 36_320
-    # with the grids of credit-g and phoneme: 2 datasets with GRID, phoneme with
-    # 2 x (3500 or 2260) searches, credit-g with 9080 or 5800
-    assert total_trainings(reuse, FIRST_FOUR) == (51_680 // 2 + (7000 + 280) * 5
-                                                  + (9080 + 280) * 5) == 109_040
-    assert total_trainings(share, FIRST_FOUR) == (36_320 // 2 + (4520 + 280) * 5
-                                                  + (5800 + 280) * 5) == 72_560
-    # adult and bank-marketing (docs/decisions.md, 09/12): 576 or 384 searches each
-    assert total_trainings(reuse, DATASETS) == 109_040 + 2 * (576 + 280) * 5 == 117_600
-    assert total_trainings(share, DATASETS) == 72_560 + 2 * (384 + 280) * 5 == 79_200
+    # credit-g and phoneme with their grids (docs/decisions.md, 08/12): phoneme with
+    # 2 x (3500 or 2260) searches, credit-g with 9080 or 5800;
+    # adult and bank-marketing (docs/decisions.md, 09/12), then mfeat-factors and cnae-9
+    # (12/12), with momentum and units fixed: 576 or 384 searches each
+    fixed = 4 * (576 + 280) * 5, 4 * (384 + 280) * 5
+    assert total_trainings(reuse, DATASETS) == (7000 + 280) * 5 + (9080 + 280) * 5 + fixed[0] \
+        == 100_320
+    assert total_trainings(share, DATASETS) == (4520 + 280) * 5 + (5800 + 280) * 5 + fixed[1] \
+        == 67_680
 
 
 def test_dataset_grids():
-    assert set(exp.DATASET_GRIDS) == {"credit-g", "phoneme", *LARGE}
+    assert set(exp.DATASET_GRIDS) == {"credit-g", "phoneme", *FIXED}
     assert set(exp.EXCLUDED) == {"credit-g", "phoneme"}
     assert exp.GRID["numeric"] == ("standard",)  # as in the first run
     assert set(exp.DATASET_GRIDS["credit-g"]["numeric"]) == set(NUMERIC)
@@ -107,7 +106,7 @@ def test_dataset_grids():
         assert grid.get("layers", (6,))[0] == 6
         assert all(set(entry) <= set(exp.PARAM_NAMES)
                    for entry in exp.EXCLUDED.get(dataset, ()))
-    for dataset in LARGE:
+    for dataset in FIXED:
         assert exp.DATASET_GRIDS[dataset] == {"momentum": (0.9,), "units": (256,)}
     assert exp.GRID["layers"] == (6, 2)
     assert exp.DATASET_GRIDS["credit-g"]["weight_decay"] == (0.0, 1e-4, 1e-3, 1e-2, 3e-2)
@@ -161,9 +160,12 @@ def test_values_of_the_dataset_grids():
         assert exp.fits("CT", {**params, name: value}, "credit-g")
         assert exp.fits("CT", {**params, name: value}, "phoneme")
         assert not exp.fits("CT", {**params, name: value}, "cnae-9")
-    params = dict(exp.grid("B1+DO")[0])
+    params = dict(exp.grid("B1+DO", "cnae-9")[0])
     fast = {**params, "lr": 0.1, "momentum": 0.9}
     assert exp.fits("B1+DO", fast, "cnae-9") and exp.fits("B1+DO", fast)
+    for name, value in (("momentum", 0.5), ("units", 64)):  # in GRID, fixed on cnae-9
+        assert exp.fits("B1+DO", {**params, name: value})
+        assert not exp.fits("B1+DO", {**params, name: value}, "cnae-9")
     for dataset in ("credit-g", "phoneme"):
         assert not exp.fits("B1+DO", fast, dataset)
         with pytest.raises(ValueError, match="excluded"):

@@ -1,4 +1,5 @@
 """Protocol of one fold (search.py). Most tests replace the training with FakeTrain."""
+import json
 import math
 import types
 import zlib
@@ -14,8 +15,14 @@ from regabl import train as tr
 from regabl.data import fake_fold
 
 ALL = list(exp.CONFIGS)
-DATASET = "mfeat-factors"  # searched with GRID; credit-g and phoneme have their own grid
-assert DATASET not in exp.DATASET_GRIDS
+DATASET = "mfeat-factors"  # searched here with GRID: its own grid is left out (fixture)
+
+
+@pytest.fixture(autouse=True)
+def dataset_with_grid(monkeypatch):
+    """The protocol tests count the searches of GRID, as in the proposal; every dataset now
+    has its own grid (DATASET_GRIDS), so DATASET gets GRID here."""
+    monkeypatch.delitem(exp.DATASET_GRIDS, DATASET)
 
 
 def score(params, seed, predictor):
@@ -410,6 +417,38 @@ def test_copy_runs_of_some_datasets(tmp_path):
         search.copy_runs(source, dest, ["cnae-9"])
     with pytest.raises(ValueError, match="no runs of mfeat-factors"):
         search.copy_runs(source, dest, ["mfeat-factors"])
+
+
+def test_copy_selection_runs_keeps_the_current_grid(tmp_path):
+    source, dest = tmp_path / "source", tmp_path / "dest"
+    search.claim_root(source, "real", "aaa1111")
+    inside = dict(exp.grid("B1", "cnae-9")[0])
+    outside = {**inside, "units": 64}  # in GRID, not in the grid of cnae-9
+
+    def line(phase, seed, params):
+        return json.dumps({"config": "B1", "phase": phase, "seed": seed, "params": params}) + "\n"
+
+    lines = [line("search", 100, inside), line("search", 100, outside),
+             line("rerun", 101, inside), line("final", 0, inside)]
+    for kind in ("raw", "curves"):
+        path = source / kind / "cnae-9" / "B1" / "fold0.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text("".join(lines))
+    (source / "raw" / "cnae-9" / "XGB").mkdir()
+    (source / "raw" / "cnae-9" / "XGB" / "fold0.jsonl").write_text("xgb\n")
+    search.copy_selection_runs(source, dest, ["cnae-9"])
+    copied = dest / "raw" / "cnae-9" / "B1" / "fold0.jsonl"
+    # search and rerun rows in the grid, unchanged; no final rows; XGBoost as it is
+    assert copied.read_text() == (dest / "curves" / "cnae-9" / "B1" / "fold0.jsonl").read_text() \
+        == lines[0] + lines[2]
+    assert (dest / "raw" / "cnae-9" / "XGB" / "fold0.jsonl").read_text() == "xgb\n"
+    with open(copied, "a") as handle:  # a run appends its rows: copying again does nothing
+        handle.write(lines[3])
+    search.copy_selection_runs(source, dest, ["cnae-9"])
+    assert copied.read_text() == lines[0] + lines[2] + lines[3]
+    copied.write_text(lines[2])
+    with pytest.raises(ValueError, match="not overwritten"):
+        search.copy_selection_runs(source, dest, ["cnae-9"])
 
 
 def test_real_results_folder_keeps_one_commit(tmp_path):

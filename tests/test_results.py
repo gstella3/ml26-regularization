@@ -92,7 +92,7 @@ def test_rows_saved_before_a_parameter_existed(tmp_path):
     (row,) = res.read_records(path)
     assert row["params"]["numeric"] == "standard" == exp.PARAM_DEFAULTS["numeric"]
     assert res.done_keys(tmp_path, "credit-g", "B1", 0) == {res.run_key("search", 100, PARAMS)}
-    assert exp.fits("B1", row["params"], "cnae-9")
+    assert exp.fits("B1", row["params"])  # in GRID once numeric has its default
 
 
 def test_extra_metrics_are_kept(tmp_path):

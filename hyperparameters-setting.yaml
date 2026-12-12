@@ -76,9 +76,7 @@ grid:
   mixup_alpha:
   - 0.2
   - 1.0
-grid_datasets:
-- mfeat-factors
-- cnae-9
+grid_datasets: []
 dataset_grids:
   credit-g:
     replaces:
@@ -160,6 +158,62 @@ dataset_grids:
       CT-SWA: 1080
       CT-MU: 360
       CT-L2: 360
+  mfeat-factors:
+    replaces:
+      momentum:
+      - 0.9
+      units:
+      - 256
+    excluded: []
+    combinations:
+      B0: 6
+      B0+L2: 18
+      B1: 24
+      B1+DO: 48
+      B1+BN: 24
+      B1+SE: 24
+      B1+SWA: 24
+      B1+MU: 48
+      B0+DO: 12
+      B0+BN: 6
+      B0+SE: 6
+      B0+SWA: 6
+      B0+MU: 12
+      CT: 72
+      CT-DO: 36
+      CT-BN: 72
+      CT-SE: 72
+      CT-SWA: 72
+      CT-MU: 36
+      CT-L2: 24
+  cnae-9:
+    replaces:
+      momentum:
+      - 0.9
+      units:
+      - 256
+    excluded: []
+    combinations:
+      B0: 6
+      B0+L2: 18
+      B1: 24
+      B1+DO: 48
+      B1+BN: 24
+      B1+SE: 24
+      B1+SWA: 24
+      B1+MU: 48
+      B0+DO: 12
+      B0+BN: 6
+      B0+SE: 6
+      B0+SWA: 6
+      B0+MU: 12
+      CT: 72
+      CT-DO: 36
+      CT-BN: 72
+      CT-SE: 72
+      CT-SWA: 72
+      CT-MU: 36
+      CT-L2: 24
   adult:
     replaces:
       momentum:

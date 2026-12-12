@@ -9,6 +9,7 @@ The test set is loaded only after every choice of the fold is made. Runs already
 saved are skipped, so an interrupted fold resumes where it stopped.
 """
 import filecmp
+import json
 import shutil
 import time
 from dataclasses import dataclass, field
@@ -316,20 +317,68 @@ def copy_runs(source, dest, datasets):
     08/12): the copied rows keep the commit of the code that wrote them. A dataset
     already in `dest` is left as it is if its files are the same, otherwise refused.
     """
+    _check_source(source, datasets)
+    for dataset in datasets:
+        for kind in ("raw", "curves"):
+            src = Path(source) / kind / dataset
+            if src.exists():
+                copy_folder(src, Path(dest) / kind / dataset)
+
+
+def copy_folder(src, dst):
+    """Copy folder `src` to `dst`; if `dst` exists, check that it has the same files."""
+    if Path(dst).exists():
+        same = _files(src) == _files(dst) and all(
+            filecmp.cmp(Path(src) / name, Path(dst) / name, shallow=False)
+            for name in _files(src))
+        if not same:
+            raise ValueError(f"{dst} differs from {src}: not overwritten")
+        return
+    shutil.copytree(src, dst)
+
+
+def _check_source(source, datasets):
     marker = Path(source) / ROOT_MARKER
     if not marker.exists() or marker.read_text().split()[:1] != ["real"]:
         raise ValueError(f"{source} does not hold real results")
     for dataset in datasets:
         if not (Path(source) / "raw" / dataset).exists():
             raise ValueError(f"{source} has no runs of {dataset}")
+
+
+def _in_current_grid(row, dataset):
+    """True for an MLP search or rerun row whose parameters are in the current grid."""
+    params = {**exp.PARAM_DEFAULTS, **row["params"]}
+    return row["phase"] in ("search", "rerun") and exp.fits(row["config"], params, dataset)
+
+
+def copy_selection_runs(source, dest, datasets):
+    """Copy to `dest` the MLP search and rerun rows of `datasets` in `source` that are in
+    the current grid of their configuration, with their curves, and every XGBoost row.
+
+    For a grid made smaller after the runs (docs/decisions.md, 12/12): the rows kept are
+    the runs the smaller grid makes, and keep the commit of the code that wrote them. The
+    final runs are not copied, because the winner can change: run_fold makes them again
+    (training is deterministic, so an unchanged winner gets the same rows). The copied
+    lines go first, unchanged; a file of `dest` that does not start with them is refused,
+    so copying again after a run (which only appends lines) does nothing.
+    """
+    _check_source(source, datasets)
+    for dataset in datasets:
         for kind in ("raw", "curves"):
-            src, dst = Path(source) / kind / dataset, Path(dest) / kind / dataset
-            if not src.exists():
+            folder = Path(source) / kind / dataset
+            if not folder.exists():
                 continue
-            if dst.exists():
-                same = _files(src) == _files(dst) and all(
-                    filecmp.cmp(src / name, dst / name, shallow=False) for name in _files(src))
-                if not same:
-                    raise ValueError(f"{dst} differs from {src}: not overwritten")
-                continue
-            shutil.copytree(src, dst)
+            for name in _files(folder):
+                lines = (folder / name).read_text(encoding="utf-8").splitlines(keepends=True)
+                if name.parts[0] != "XGB":
+                    lines = [line for line in lines
+                             if _in_current_grid(json.loads(line), dataset)]
+                text, target = "".join(lines), Path(dest) / kind / dataset / name
+                if target.exists():
+                    if not target.read_text(encoding="utf-8").startswith(text):
+                        raise ValueError(f"{target} does not start with the rows of "
+                                         f"{folder / name} in the current grid: not overwritten")
+                elif text:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(text, encoding="utf-8")

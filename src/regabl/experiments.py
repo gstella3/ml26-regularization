@@ -31,9 +31,11 @@ DATASET_GRIDS = {
                  "dropout": (0.1, 0.2, 0.5), "mixup_alpha": (0.1, 0.2, 1.0)},
     "phoneme": {"numeric": ("standard", "quantile"), "dropout": (0.05, 0.1, 0.2),
                 "mixup_alpha": (0.05, 0.1, 0.2)},
-    # 45 000 examples: momentum and units fixed to cut the search (docs/decisions.md, 09/12)
-    "adult": {"momentum": (0.9,), "units": (256,)},
-    "bank-marketing": {"momentum": (0.9,), "units": (256,)},
+    # momentum and units fixed: first to cut the search on adult and bank-marketing (45 000
+    # examples, docs/decisions.md 09/12), then on mfeat-factors and cnae-9 too, so that
+    # the four datasets have the same grid (12/12)
+    **{dataset: {"momentum": (0.9,), "units": (256,)}
+       for dataset in ("mfeat-factors", "cnae-9", "adult", "bank-marketing")},
 }
 
 # Combinations left out of the grid of a dataset: none has all the values of an entry.

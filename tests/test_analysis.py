@@ -293,8 +293,9 @@ def test_chosen_values(fake):
     assert (sums["count"] == sums["n"]).all()
     assert set(chosen[chosen.config == "B0"]["parameter"]) == {"lr", "momentum", "units",
                                                                "layers", "numeric"}
+    # cnae-9: momentum and units fixed, numeric standard only
     assert set(chosen[(chosen.config == "B0") & (chosen.dataset == "cnae-9")]["parameter"]) == {
-        "lr", "momentum", "units", "layers"}
+        "lr", "layers"}
     assert set(chosen[chosen.config == "XGB"]["parameter"]) == set(xgb.GRID)
     b1 = wins[(wins.config == "B1") & (wins.dataset == "credit-g")]
     row = get(chosen, dataset="credit-g", config="B1", parameter="lr", value=0.01)

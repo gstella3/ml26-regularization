@@ -120,3 +120,32 @@ def test_runs_commit_and_training_code(tmp_path):
     assert retrain.runs_commit(tmp_path) is None
     assert retrain.changed_training_code("no-such-commit") is None
     assert retrain.changed_training_code("HEAD", repo=tmp_path) is None  # not a repository
+
+
+def test_copy_curves_with_their_checks(tmp_path):
+    source, dest = tmp_path / "source", tmp_path / "dest"
+
+    def check(dataset, fold):
+        return {"dataset": dataset, "fold": fold, "trainings": 1, "curves": 1,
+                "max_diff_bacc": 0.0, "max_diff_loss": 0.0, "max_diff_curves": 0.0}
+
+    for dataset in ("adult", "cnae-9"):
+        path = source / retrain.FOLDER / "curves" / dataset / "B0" / "fold0.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_text(f"{dataset}\n")
+    retrain.write_checks(source / retrain.FOLDER / retrain.CHECK_FILE,
+                         [check("cnae-9", 0), check("adult", 0)])
+    retrain.copy_curves(source, dest, ["adult"])
+    curves = dest / retrain.FOLDER / "curves"
+    assert (curves / "adult" / "B0" / "fold0.jsonl").read_text() == "adult\n"
+    assert not (curves / "cnae-9").exists()
+    path = dest / retrain.FOLDER / retrain.CHECK_FILE
+    # the retraining of another dataset adds its rows, in the order of DATASETS
+    retrain.write_checks(path, [check("cnae-9", 1)])
+    retrain.copy_curves(source, dest, ["adult"])  # again: the same files
+    with open(path) as handle:
+        assert [line.split(",")[:2] for line in handle.read().split()[1:]] == [
+            ["cnae-9", "1"], ["adult", "0"]]
+    with pytest.raises(ValueError, match="no retrained curves of phoneme"):
+        retrain.copy_curves(source, dest, ["phoneme"])
+

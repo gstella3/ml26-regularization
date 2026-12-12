@@ -10,7 +10,6 @@ already done are skipped. Refuses to start if the training code differs from the
 commit (DATA_KIND). Test data are never loaded. Details: src/regabl/retrain.py.
 """
 import argparse
-import csv
 import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -20,29 +19,9 @@ from regabl.data import DATASETS, N_FOLDS, load_raw
 
 import torch  # noqa: E402,I001  (after regabl, see src/regabl/__init__.py)
 
-FIELDS = ("dataset", "fold", "trainings", "curves", "max_diff_bacc", "max_diff_loss",
-          "max_diff_curves")
-
-
 def run_task(root, out, dataset, fold, device):
     torch.set_num_threads(1)
     return retrain.retrain_fold(root, out, dataset, fold, device=device)
-
-
-def write_checks(path, checks):
-    """Merge the new rows into <out>/retrain_check.csv (one row per dataset and fold)."""
-    rows = {}
-    if path.exists():
-        with open(path) as handle:
-            rows = {(r["dataset"], int(r["fold"])): r for r in csv.DictReader(handle)}
-    for row in retrain.check_rows(checks):
-        rows[(row["dataset"], row["fold"])] = row
-    with open(path, "w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=FIELDS)
-        writer.writeheader()
-        order = {d: i for i, d in enumerate(DATASETS)}
-        for key in sorted(rows, key=lambda k: (order.get(k[0], 99), k[1])):
-            writer.writerow(rows[key])
 
 
 def main(argv=None):
@@ -85,7 +64,7 @@ def main(argv=None):
                   f"bacc {check.max_diff['bacc']:.2g}, loss {check.max_diff['loss']:.2g}, "
                   f"B1/CT curves {check.curve_diff:.2g}", flush=True)
     out.mkdir(parents=True, exist_ok=True)
-    write_checks(out / retrain.CHECK_FILE, checks)
+    retrain.write_checks(out / retrain.CHECK_FILE, retrain.check_rows(checks))
     print(f"check written to {out / retrain.CHECK_FILE}")
     return 0
 

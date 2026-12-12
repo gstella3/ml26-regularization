@@ -145,7 +145,9 @@ def test_whole_script_writes_every_file(fake, tmp_path):
     for name in script().CSV_TABLES:
         assert (out / f"{name}.csv").exists(), name
     folder = out / "figures"
-    names = ("effects_matrix", *(f"curves_{d}" for d in DATASETS))
+    # curves only of FIGURE_DATASETS; the CSV files keep every dataset
+    names = ("effects_matrix", *(f"curves_{d}" for d in figures.FIGURE_DATASETS))
+    assert set(pd.read_csv(out / "summary.csv")["dataset"]) == set(DATASETS)
     for name in names:
         for suffix in (".png", ".pdf"):
             path = folder / f"{name}{suffix}"
@@ -173,15 +175,17 @@ def test_figures_of_part_of_the_results(fake, tmp_path):
     assert list(compact.index) == list(figures.COMPACT_ROWS)  # the rows fixed in advance
 
 
-def test_effects_matrix_columns(fake, tmp_path, monkeypatch):
-    """The matrix shows MATRIX_DATASETS by default, the datasets asked otherwise."""
-    headers = []
+def test_datasets_of_tables_and_matrix(fake, tmp_path, monkeypatch):
+    """Tables and matrix show FIGURE_DATASETS by default, the datasets asked otherwise."""
+    headers, tables = [], []
     monkeypatch.setattr(figures, "_save", lambda fig, path: headers.append(
         [t.get_text() for ax in fig.axes for t in ax.texts if t.get_text() in DATASETS]))
-    with pytest.warns(UserWarning, match="no retrained curves"):
-        figures.make_all(tmp_path, fake.tables)
-        figures.make_all(tmp_path, fake.tables, matrix_datasets=("phoneme", "adult"))
-    assert headers == [list(figures.MATRIX_DATASETS), ["phoneme", "adult"]]
+    for datasets in (None, ("phoneme", "adult")):
+        with pytest.warns(UserWarning, match="no retrained curves"):
+            figures.make_all(tmp_path, fake.tables, datasets=datasets)
+        table = pd.read_csv(tmp_path / "main_table.csv", header=[0, 1], index_col=0)
+        tables.append(list(table.columns.get_level_values(0).unique()))
+    assert headers == tables == [list(figures.FIGURE_DATASETS), ["phoneme", "adult"]]
 
 
 def test_learning_curves_of_folds_without_a_winner(fake, tmp_path, monkeypatch):

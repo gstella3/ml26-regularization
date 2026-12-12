@@ -12,6 +12,7 @@ are 0; on another machine they are reported, not hidden. Test data are never loa
 The retrained curves also start at epoch 0, the network before training (initial_point),
 listed in their "epoch" curve; the curves the runs saved start at epoch 1.
 """
+import csv
 import math
 import subprocess
 from dataclasses import dataclass, field
@@ -23,12 +24,14 @@ from regabl import experiments as exp
 from regabl import results as res
 from regabl import search
 from regabl import train as tr
-from regabl.data import load_fold
+from regabl.data import DATASETS, load_fold
 from regabl.model import build_mlp
 
 SEEDS = (*exp.PHASE_SEEDS["search"], *exp.PHASE_SEEDS["rerun"])
 FOLDER = "retrained"  # default place of the retrained curves: <root>/retrained/curves/...
 CHECK_FILE = "retrain_check.csv"  # one row per (dataset, fold), in <out>
+CHECK_FIELDS = ("dataset", "fold", "trainings", "curves", "max_diff_bacc", "max_diff_loss",
+                "max_diff_curves")
 # modules whose changes since the runs' commit can change a retrained run
 TRAINING_CODE = ("__init__.py", "data.py", "experiments.py", "model.py", "results.py",
                  "search.py", "train.py")
@@ -185,3 +188,38 @@ def check_rows(checks):
              "curves": c.curves, "max_diff_bacc": c.max_diff["bacc"],
              "max_diff_loss": c.max_diff["loss"], "max_diff_curves": c.curve_diff}
             for c in checks if not c.skipped]
+
+
+def write_checks(path, rows):
+    """Merge `rows` (check_rows) into the retrain_check.csv at `path`: one row per dataset
+    and fold, a new row replacing an old one."""
+    path = Path(path)
+    merged = {}
+    if path.exists():
+        with open(path, newline="") as handle:
+            merged = {(r["dataset"], int(r["fold"])): r for r in csv.DictReader(handle)}
+    for row in rows:
+        merged[(row["dataset"], int(row["fold"]))] = row
+    path.parent.mkdir(parents=True, exist_ok=True)
+    order = {d: i for i, d in enumerate(DATASETS)}
+    with open(path, "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=CHECK_FIELDS)
+        writer.writeheader()
+        for key in sorted(merged, key=lambda k: (order.get(k[0], len(order)), k[1])):
+            writer.writerow(merged[key])
+
+
+def copy_curves(source, dest, datasets):
+    """Copy the retrained curves of `datasets` from <source>/retrained to <dest>/retrained,
+    with their rows of retrain_check.csv: for datasets whose runs are copied unchanged
+    (search.copy_runs), which then need no retraining. Curves already in `dest` must be
+    the same files."""
+    src, dst = Path(source) / FOLDER, Path(dest) / FOLDER
+    for dataset in datasets:
+        if not (src / "curves" / dataset).exists():
+            raise ValueError(f"{src} has no retrained curves of {dataset}")
+        search.copy_folder(src / "curves" / dataset, dst / "curves" / dataset)
+    with open(src / CHECK_FILE, newline="") as handle:
+        rows = [r for r in csv.DictReader(handle) if r["dataset"] in datasets]
+    write_checks(dst / CHECK_FILE, rows)
+
