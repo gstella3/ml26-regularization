@@ -1,0 +1,37 @@
+Thu Dec 10 15:39:39 CET 2026
+30 folds, 4 processes, curves in results/real6/retrained
+credit-g fold 3: 68 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+credit-g fold 2: 72 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+credit-g fold 1: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+credit-g fold 0: 76 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+credit-g fold 4: 76 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+phoneme fold 0: 68 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+phoneme fold 1: 56 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+phoneme fold 2: 72 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+mfeat-factors fold 0: 60 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+phoneme fold 3: 72 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+mfeat-factors fold 1: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+mfeat-factors fold 2: 68 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+mfeat-factors fold 3: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+cnae-9 fold 0: 68 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+cnae-9 fold 1: 56 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+cnae-9 fold 3: 60 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+mfeat-factors fold 4: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+cnae-9 fold 2: 68 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+cnae-9 fold 4: 60 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+phoneme fold 4: 68 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+adult fold 3: 60 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+adult fold 2: 56 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+adult fold 1: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+adult fold 0: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+adult fold 4: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+bank-marketing fold 0: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+bank-marketing fold 2: 60 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+bank-marketing fold 1: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+bank-marketing fold 3: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+bank-marketing fold 4: 64 trainings, 80 curves; largest difference from the saved runs: bacc 0, loss 0, B1/CT curves 0
+check written to results/real6/retrained/retrain_check.csv
+WARNING: runs from 2 code versions (credit-g: 4d5a191; phoneme: 4d5a191; mfeat-factors: 4d5a191; cnae-9: 4d5a191; adult: fbbd0fe; bank-marketing: fbbd0fe)
+written to results/real6/analysis
+exit 0
+Thu Dec 10 18:44:34 CET 2026
