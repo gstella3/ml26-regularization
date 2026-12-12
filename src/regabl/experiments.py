@@ -26,20 +26,14 @@ GRID = {
 
 # Grids of single datasets: the values that replace those of GRID, same order rule
 # (docs/decisions.md, 08/12). Other datasets use GRID.
-DATASET_GRIDS = {
-    "credit-g": {"weight_decay": (0.0, 1e-4, 1e-3, 1e-2, 3e-2), "numeric": ("standard", "quantile"),
-                 "dropout": (0.1, 0.2, 0.5), "mixup_alpha": (0.1, 0.2, 1.0)},
-    "phoneme": {"numeric": ("standard", "quantile"), "dropout": (0.05, 0.1, 0.2),
-                "mixup_alpha": (0.05, 0.1, 0.2)},
-    # momentum and units fixed: first to cut the search on adult and bank-marketing (45 000
-    # examples, docs/decisions.md 09/12), then on mfeat-factors and cnae-9 too, so that
-    # the four datasets have the same grid (12/12)
-    **{dataset: {"momentum": (0.9,), "units": (256,)}
-       for dataset in ("mfeat-factors", "cnae-9", "adult", "bank-marketing")},
-}
+# Momentum and units fixed: first to cut the search on adult and bank-marketing (45 000
+# examples, docs/decisions.md 09/12), then on mfeat-factors and cnae-9 too, so that the
+# four datasets have the same grid (12/12).
+DATASET_GRIDS = {dataset: {"momentum": (0.9,), "units": (256,)} for dataset in DATASETS}
 
 # Combinations left out of the grid of a dataset: none has all the values of an entry.
-EXCLUDED = {dataset: ({"lr": 0.1, "momentum": 0.9},) for dataset in ("credit-g", "phoneme")}
+# None at present.
+EXCLUDED = {}
 
 # Value of a parameter in the rows saved before it existed: the runs at commit 2445aa7
 # standardized the numerical columns, and those before the layers parameter had 6

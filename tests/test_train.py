@@ -15,15 +15,15 @@ from regabl import train as tr
 from regabl.data import fake_fold
 from regabl.model import build_mlp
 
-B1 = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-4, "units": 64, "layers": 6, "numeric": "standard",
+B1 = {"lr": 0.03, "momentum": 0.9, "weight_decay": 1e-4, "units": 256, "layers": 6, "numeric": "standard",
       "dropout": None, "mixup_alpha": None}
 CT = {**B1, "dropout": 0.2, "mixup_alpha": 0.2}
 CT_ACTIVE = frozenset(exp.REGULARIZERS)
 
 
 def small(n=200, fold=0):
-    """First n training examples of the random credit-g fold (2 batches per epoch)."""
-    data = fake_fold("credit-g", fold)
+    """First n training examples of the random adult fold (2 batches per epoch)."""
+    data = fake_fold("adult", fold)
     return replace(data, X_train=data.X_train[:n], y_train=data.y_train[:n])
 
 
@@ -213,18 +213,18 @@ def test_divergence_stops_the_run_and_is_saved_as_null():
     assert run.diverged and run.epochs == 1
     assert all(len(values) == 1 for values in run.history.values())
     for name in tr.PREDICTORS:
-        record = res.make_record("credit-g", "CT", 0, "search", 100, CT,
+        record = res.make_record("adult", "CT", 0, "search", 100, CT,
                                  run.metrics[name]["train"], val=run.metrics[name]["eval"],
                                  seconds=run.seconds, device="cpu", commit="abc")
         assert record["train"] == record["val"] == {"bacc": None, "loss": None}
 
 
 def test_a_run_of_the_grid_can_be_saved(tmp_path):
-    params = exp.grid("CT")[0]
+    params = exp.grid("CT", "adult")[0]
     run = tr.train_run(small(), CT_ACTIVE, params, 100, predictors=tr.PREDICTORS, curves=True)
     for config in ("CT", "CT-SE", "CT-SWA"):
         name = tr.predictor_of(exp.CONFIGS[config][0])
-        record = res.make_record("credit-g", config, 0, "search", 100, params,
+        record = res.make_record("adult", config, 0, "search", 100, params,
                                  run.metrics[name]["train"], val=run.metrics[name]["eval"],
                                  seconds=run.seconds, device="cpu", commit="abc")
         res.append_record(tmp_path, record)

@@ -26,16 +26,16 @@ EFFECTS = {
     ("cnae-9", CT, "SE+SWA"): 8.0,           # CT (and CT-L2, the same model without L2)
 }
 XGB_EFFECT = {"cnae-9": 5.0}                 # CT - XGB = +3 on cnae-9
-NOISE = {("credit-g", frozenset({"DO"}), "last"): 3.0}  # B0+DO, B1+DO: wide intervals
+NOISE = {("adult", frozenset({"DO"}), "last"): 3.0}  # B0+DO, B1+DO: wide intervals
 
 
 def diverges(dataset, fold, regs, params, seed, final):
-    """Diverged runs on credit-g only (H1 and H2 are not on credit-g):
+    """Diverged runs on adult only (H1 and H2 are not on adult):
     fold 3, BN alone: every run diverges -> B1+BN and B0+BN have no winner;
     fold 0, DO alone: every rerun with seed 101 diverges -> no winner either;
     fold 1, MU alone: final seed 2 diverges -> 4 final seeds left;
     fold 4, BN and MU (CT-DO): every final run diverges -> no test value."""
-    if dataset != "credit-g":
+    if dataset != "adult":
         return False
     return ((fold == 3 and regs == {"BN"}) or (fold == 0 and regs == {"DO"} and seed == 101)
             or (fold == 1 and regs == MU and final and seed == 2)

@@ -135,10 +135,10 @@ def test_load_fold_is_cached_and_returns_copies(monkeypatch):
     monkeypatch.setattr(data, "load_splits", lambda dataset, labels: data.assign_parts(labels))
     data._cached_fold.cache_clear()
     try:
-        first = data.load_fold("credit-g", 0)
+        first = data.load_fold("cnae-9", 0)
         original = first.X_train.numpy().copy()
         first.X_train[0, 0] = 123.0  # in-place change by a careless caller
-        second = data.load_fold("credit-g", 0)
+        second = data.load_fold("cnae-9", 0)
         assert len(calls) == 1
         assert np.array_equal(second.X_train.numpy(), original)
     finally:

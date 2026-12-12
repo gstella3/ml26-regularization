@@ -330,22 +330,26 @@ def test_no_valid_combination_gives_no_final_runs(tmp_path):
     assert ("load", True) not in events
 
 
-def test_a_dataset_with_its_own_grid(tmp_path):
-    """credit-g: the search runs are the grid of credit-g (DATASET_GRIDS, EXCLUDED)."""
+def test_a_dataset_with_its_own_grid(tmp_path, monkeypatch):
+    """The search runs are the grid of the dataset (DATASET_GRIDS, EXCLUDED)."""
+    monkeypatch.setitem(exp.DATASET_GRIDS, "cnae-9", {
+        "momentum": (0.9,), "units": (256,), "dropout": (0.1, 0.2, 0.5),
+        "numeric": ("standard", "quantile")})
+    monkeypatch.setitem(exp.EXCLUDED, "cnae-9", ({"lr": 0.1, "layers": 2},))
     events = []
-    summary = search.run_fold(tmp_path, "credit-g", 0, load=fake_loader(events),
+    summary = search.run_fold(tmp_path, "cnae-9", 0, load=fake_loader(events),
                               train=FakeTrain(events), commit="abc", log=lambda message: None)
-    plan = search.search_plan(ALL, "credit-g")
-    assert sum(1 for e in events if e[0] == "train" and e[2] == 100) == len(plan) == 5800
+    plan = search.search_plan(ALL, "cnae-9")
+    assert sum(1 for e in events if e[0] == "train" and e[2] == 100) == len(plan)
     for config in ALL:
-        found = res.read_records(res.result_path(tmp_path, "credit-g", config, 0))
+        found = res.read_records(res.result_path(tmp_path, "cnae-9", config, 0))
         searched = [r["params"] for r in found if r["phase"] == "search"]
-        expected = [] if config in exp.SEARCH_FROM else exp.grid(config, "credit-g")
+        expected = [] if config in exp.SEARCH_FROM else exp.grid(config, "cnae-9")
         assert sorted(map(search.frozen, searched)) == sorted(map(search.frozen, expected))
-        assert all((r["params"]["lr"], r["params"]["momentum"]) != (0.1, 0.9) for r in found)
-        assert exp.fits(config, summary.winners[config], "credit-g")
-    assert {p["dropout"] for p in exp.grid("CT", "credit-g")} == {0.1, 0.2, 0.5}
-    assert {p["numeric"] for p in exp.grid("CT", "credit-g")} == {"standard", "quantile"}
+        assert all((r["params"]["lr"], r["params"]["layers"]) != (0.1, 2) for r in found)
+        assert exp.fits(config, summary.winners[config], "cnae-9")
+    assert {p["dropout"] for p in exp.grid("CT", "cnae-9")} == {0.1, 0.2, 0.5}
+    assert {p["numeric"] for p in exp.grid("CT", "cnae-9")} == {"standard", "quantile"}
 
 
 def test_only_some_configurations(tmp_path):

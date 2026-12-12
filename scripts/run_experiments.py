@@ -1,9 +1,9 @@
 """Run the experiments: the protocol of docs/search.md on every (dataset, fold).
 
     python scripts/run_experiments.py --jobs 8                       # everything
-    python scripts/run_experiments.py --datasets phoneme --folds 0 1 # a part
+    python scripts/run_experiments.py --datasets cnae-9 --folds 0 1  # a part
     python scripts/run_experiments.py --models xgb                   # XGBoost only
-    python scripts/run_experiments.py --fake --datasets credit-g --folds 0   # pilot
+    python scripts/run_experiments.py --fake --datasets cnae-9 --folds 0  # pilot
 
 Each (dataset, fold) is one task, run by one process with one thread: first XGBoost,
 then the MLP. Runs already saved are skipped: after an interruption (Ctrl-C included),

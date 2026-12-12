@@ -44,22 +44,22 @@ def test_every_winner_gets_its_four_selection_runs(fake, tmp_path):
 
 
 def test_done_folds_are_skipped(fake, tmp_path):
-    retrain.retrain_fold(fake.root, tmp_path, "phoneme", 0, train=fake_results.FakeMLP(),
+    retrain.retrain_fold(fake.root, tmp_path, "bank-marketing", 0, train=fake_results.FakeMLP(),
                          **FAKE)
     again = fake_results.FakeMLP()
-    check = retrain.retrain_fold(fake.root, tmp_path, "phoneme", 0, train=again, **FAKE)
+    check = retrain.retrain_fold(fake.root, tmp_path, "bank-marketing", 0, train=again, **FAKE)
     assert check.skipped and again.trainings == 0
-    assert len(res.read_curves(tmp_path, "phoneme", "B0", 0)) == 4  # not appended twice
+    assert len(res.read_curves(tmp_path, "bank-marketing", "B0", 0)) == 4  # not appended twice
     assert retrain.check_rows([check]) == []
 
 
 def test_no_winner_no_curves(fake, tmp_path):
-    # credit-g fold 3: every run of BN alone diverges, so B0+BN and B1+BN have no winner
-    retrain.retrain_fold(fake.root, tmp_path, "credit-g", 3, train=fake_results.FakeMLP(),
+    # adult fold 3: every run of BN alone diverges, so B0+BN and B1+BN have no winner
+    retrain.retrain_fold(fake.root, tmp_path, "adult", 3, train=fake_results.FakeMLP(),
                          **FAKE)
     for config in ("B0+BN", "B1+BN"):
-        assert not res.result_path(tmp_path, "credit-g", config, 3, kind="curves").exists()
-    assert res.read_curves(tmp_path, "credit-g", "CT", 3)
+        assert not res.result_path(tmp_path, "adult", config, 3, kind="curves").exists()
+    assert res.read_curves(tmp_path, "adult", "CT", 3)
 
 
 def test_differences_from_the_saved_runs_are_reported(fake, tmp_path):
@@ -83,7 +83,7 @@ def test_differences_from_the_saved_runs_are_reported(fake, tmp_path):
 def test_epoch_zero_is_the_network_before_training():
     # learning rate 0 and no BatchNorm: the weights never change, so the curves of the
     # training stay at the values of epoch 0
-    data = fake_fold("credit-g", 0)
+    data = fake_fold("adult", 0)
     data = replace(data, X_train=data.X_train[:200], y_train=data.y_train[:200])
     regs = exp.CONFIGS["B0"][0]
     params = {**exp.grid("B0")[0], "lr": 0.0}
@@ -146,6 +146,6 @@ def test_copy_curves_with_their_checks(tmp_path):
     with open(path) as handle:
         assert [line.split(",")[:2] for line in handle.read().split()[1:]] == [
             ["cnae-9", "1"], ["adult", "0"]]
-    with pytest.raises(ValueError, match="no retrained curves of phoneme"):
-        retrain.copy_curves(source, dest, ["phoneme"])
+    with pytest.raises(ValueError, match="no retrained curves of bank-marketing"):
+        retrain.copy_curves(source, dest, ["bank-marketing"])
 

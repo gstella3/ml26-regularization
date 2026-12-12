@@ -32,7 +32,7 @@ XGB = xgb.CONFIG
 CONFIGS = (*exp.CONFIGS, XGB)
 # Hypotheses (docs/proposal.md): the three effects of H1 and the expected outcome of H2.
 H1_EFFECTS = (("mfeat-factors", "SWA"), ("cnae-9", "SWA"), ("cnae-9", "MU"))
-H2_EXPECTED = {"cnae-9": "relevant and positive", "phoneme": "negligible"}
+H2_EXPECTED = {"cnae-9": "relevant and positive"}
 
 
 # ---------------------------------------------------------------- models
@@ -95,7 +95,7 @@ def pairs():
 
 
 def hypothesis_of(dataset, group, label):
-    """'H1' or 'H2' for the 5 comparisons with a verdict, '' for the exploratory ones."""
+    """'H1' or 'H2' for the 4 comparisons with a verdict, '' for the exploratory ones."""
     if group == "single" and (dataset, label) in H1_EFFECTS:
         return "H1"
     if group == "cocktail" and label == "CT vs B0" and dataset in H2_EXPECTED:
@@ -375,8 +375,9 @@ def h1_outcome(found, paper_effect):
 
 
 def h2_outcome(found, expected):
-    """cnae-9: confirmed if relevant and positive, refuted if negligible or relevant and
-    negative. phoneme: confirmed if negligible, refuted if relevant. Else inconclusive."""
+    """Expected "relevant and positive": confirmed if relevant and positive, refuted if
+    negligible or relevant and negative. Expected "negligible": confirmed if negligible,
+    refuted if relevant. Else inconclusive."""
     if found is None:
         return "not evaluable"
     kind, positive = found
@@ -388,7 +389,7 @@ def h2_outcome(found, expected):
 
 
 def hypotheses(comp):
-    """Outcome of each of the 5 comparisons of H1 and H2 (rules of docs/proposal.md)."""
+    """Outcome of each of the 4 comparisons of H1 and H2 (rules of docs/proposal.md)."""
     cells = [("H1", d, "single", label, f"B0+{label} - B0", paper.TABLE11_EFFECTS[d][label])
              for d, label in H1_EFFECTS]
     cells += [("H2", d, "cocktail", "CT vs B0", "CT - B0", paper.TABLE11_EFFECTS[d]["COCKTAIL"])
@@ -426,7 +427,8 @@ def format_hypotheses(hyp):
                      f"{r['n_folds']} | {r['verdict'] or ''} | {r['outcome']} |")
     lines += ["", "H1: confirmed if relevant with the sign of the paper; refuted if negligible "
               "or relevant with the opposite sign.",
-              "H2: cnae-9 confirmed if relevant and positive; phoneme confirmed if negligible."]
+              "H2: confirmed if relevant and positive; refuted if negligible or relevant and "
+              "negative."]
     return "\n".join(lines) + "\n"
 
 

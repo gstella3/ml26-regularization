@@ -43,13 +43,13 @@ def run_script(*argv):
 
 @pytest.fixture
 def small(tmp_path):
-    """credit-g, folds 0 and 1 only: for tests that change the files."""
-    fr.build(tmp_path, datasets=("credit-g",), folds=(0, 1))
+    """adult, folds 0 and 1 only: for tests that change the files."""
+    fr.build(tmp_path, datasets=("adult",), folds=(0, 1))
     return tmp_path
 
 
 def problems(root):
-    return an.check_completeness(root, ("credit-g",), (0, 1))["problems"]
+    return an.check_completeness(root, ("adult",), (0, 1))["problems"]
 
 
 # ---------------------------------------------------------------- rules
@@ -87,13 +87,13 @@ def test_the_22_comparisons():
     assert {p[1] for p in pairs} | {p[2] for p in pairs} == set(an.CONFIGS)
 
 
-def test_verdicts_only_for_the_five_comparisons_of_h1_and_h2(fake):
+def test_verdicts_only_for_the_four_comparisons_of_h1_and_h2(fake):
     comp = fake.tables["comparisons"]
     assert "verdict" not in comp
     marked = comp[comp["hypothesis"] != ""]
     assert sorted(zip(marked["hypothesis"], marked["dataset"], marked["label"])) == [
         ("H1", "cnae-9", "MU"), ("H1", "cnae-9", "SWA"), ("H1", "mfeat-factors", "SWA"),
-        ("H2", "cnae-9", "CT vs B0"), ("H2", "phoneme", "CT vs B0")]
+        ("H2", "cnae-9", "CT vs B0")]
 
 
 # ----------------------------------------------------- checks and winners
@@ -146,14 +146,14 @@ def test_diverged_runs_and_folds_without_winner_are_counted(fake):
     summary, div = fake.tables["summary"], fake.tables["divergence"]
 
     def both(config):
-        return get(summary, dataset="credit-g", config=config), \
-            get(div, dataset="credit-g", config=config)
+        return get(summary, dataset="adult", config=config), \
+            get(div, dataset="adult", config=config)
 
     # fold 3: every run of B1+BN diverges (B0+BN uses the same trainings)
     for config in ("B1+BN", "B0+BN"):
         s, d = both(config)
         assert (s["n_folds"], s["folds_without_winner"]) == (4, 1)
-        assert d["diverged_search"] == len(exp.grid(config, "credit-g"))
+        assert d["diverged_search"] == len(exp.grid(config, "adult"))
         assert d["folds_without_winner"] == 1
     # fold 0: the reruns with seed 101 of B1+DO diverge: no winner either
     s, d = both("B1+DO")
@@ -163,8 +163,8 @@ def test_diverged_runs_and_folds_without_winner_are_counted(fake):
     s, d = both("B1+MU")
     assert (s["n_folds"], s["final_diverged"], d["diverged_final"]) == (5, 1, 1)
     assert d["folds_without_test"] == 0  # one diverged seed does not remove the fold
-    values = an.fold_values(fake.tables["results"], "credit-g", "B1+MU")
-    expected = np.mean([fr.test_level("credit-g", 1, seed, fr.MU, "last")
+    values = an.fold_values(fake.tables["results"], "adult", "B1+MU")
+    expected = np.mean([fr.test_level("adult", 1, seed, fr.MU, "last")
                         for seed in (0, 1, 3, 4)]) * 100
     assert values[1] == pytest.approx(expected)
     # fold 4: every final run of CT-DO diverges: the fold has no test value
@@ -175,13 +175,13 @@ def test_diverged_runs_and_folds_without_winner_are_counted(fake):
 
 def test_comparisons_use_the_paired_folds(fake):
     comp, table = fake.tables["comparisons"], fake.tables["results"]
-    row = get(comp, dataset="credit-g", group="loo", label="DO")
+    row = get(comp, dataset="adult", group="loo", label="DO")
     assert row["n_folds"] == 4
-    a = an.fold_values(table, "credit-g", "CT-DO")
-    b = an.fold_values(table, "credit-g", "CT")
+    a = an.fold_values(table, "adult", "CT-DO")
+    b = an.fold_values(table, "adult", "CT")
     assert row["diff"] == pytest.approx((a - b).dropna().mean())
-    assert get(comp, dataset="credit-g", group="single", label="BN")["n_folds"] == 4
-    assert get(comp, dataset="credit-g", group="xgb", label="CT vs XGB")["n_folds"] == 5
+    assert get(comp, dataset="adult", group="single", label="BN")["n_folds"] == 4
+    assert get(comp, dataset="adult", group="xgb", label="CT vs XGB")["n_folds"] == 5
 
 
 def test_known_effects_are_found(fake):
@@ -195,20 +195,19 @@ def test_known_effects_are_found(fake):
     assert diff("cnae-9", "loo", "DO") == pytest.approx(-8, abs=1)   # DO was helping
     assert diff("cnae-9", "loo", "L2") == pytest.approx(0)
     assert diff("cnae-9", "xgb", "CT vs XGB") == pytest.approx(3, abs=1)
-    assert diff("phoneme", "baseline", "B1 vs B0") == pytest.approx(0)
+    assert diff("bank-marketing", "baseline", "B1 vs B0") == pytest.approx(0)
 
 
 # ------------------------------------------------------------ hypotheses
 
 def test_hypotheses_with_the_fake_effects(fake):
     hyp = fake.tables["hypotheses"]
-    assert list(hyp["hypothesis"]) == ["H1", "H1", "H1", "H2", "H2"]
+    assert list(hyp["hypothesis"]) == ["H1", "H1", "H1", "H2"]
     assert (hyp["outcome"] == "confirmed").all()
-    assert list(hyp["verdict"]) == ["relevant"] * 4 + ["negligible"]
-    assert list(hyp["comparison"]) == ["B0+SWA - B0", "B0+SWA - B0", "B0+MU - B0",
-                                       "CT - B0", "CT - B0"]
+    assert list(hyp["verdict"]) == ["relevant"] * 4
+    assert list(hyp["comparison"]) == ["B0+SWA - B0", "B0+SWA - B0", "B0+MU - B0", "CT - B0"]
     text = an.format_hypotheses(hyp)
-    assert text.count("| confirmed |") == 5 and "±1 point" in text
+    assert text.count("| confirmed |") == 4 and "±1 point" in text
 
 
 @pytest.mark.parametrize("found, paper_effect, expected", [
@@ -220,14 +219,12 @@ def test_h1_outcomes(found, paper_effect, expected):
     assert an.h1_outcome(found, paper_effect) == expected
 
 
-@pytest.mark.parametrize("dataset, found, expected", [
-    ("cnae-9", ("relevant", True), "confirmed"), ("cnae-9", ("relevant", False), "refuted"),
-    ("cnae-9", ("negligible", True), "refuted"), ("cnae-9", ("inconclusive", True), "inconclusive"),
-    ("phoneme", ("negligible", False), "confirmed"), ("phoneme", ("relevant", True), "refuted"),
-    ("phoneme", ("relevant", False), "refuted"), ("phoneme", ("inconclusive", False), "inconclusive"),
-    ("phoneme", None, "not evaluable")])
-def test_h2_outcomes(dataset, found, expected):
-    assert an.h2_outcome(found, an.H2_EXPECTED[dataset]) == expected
+@pytest.mark.parametrize("found, expected", [
+    (("relevant", True), "confirmed"), (("relevant", False), "refuted"),
+    (("negligible", True), "refuted"), (("inconclusive", True), "inconclusive"),
+    (None, "not evaluable")])
+def test_h2_outcomes(found, expected):
+    assert an.h2_outcome(found, an.H2_EXPECTED["cnae-9"]) == expected
 
 
 def test_hypotheses_on_built_comparisons():
@@ -235,16 +232,15 @@ def test_hypotheses_on_built_comparisons():
         rows = [{"dataset": d, "group": g, "a": "x", "b": "y", "label": l, "n_folds": 5,
                  "diff": diff, "lo": lo, "hi": hi}
                 for d, g, l in (("mfeat-factors", "single", "SWA"), ("cnae-9", "single", "SWA"),
-                                ("cnae-9", "single", "MU"), ("cnae-9", "cocktail", "CT vs B0"),
-                                ("phoneme", "cocktail", "CT vs B0"))]
+                                ("cnae-9", "single", "MU"), ("cnae-9", "cocktail", "CT vs B0"))]
         return pd.DataFrame(rows)
 
     up = an.hypotheses(comp(5.0, 3.0, 7.0))["outcome"].tolist()
-    assert up == ["refuted", "refuted", "confirmed", "confirmed", "refuted"]
+    assert up == ["refuted", "refuted", "confirmed", "confirmed"]
     flat = an.hypotheses(comp(0.1, -0.5, 0.7))["outcome"].tolist()
-    assert flat == ["refuted", "refuted", "refuted", "refuted", "confirmed"]
+    assert flat == ["refuted"] * 4
     wide = an.hypotheses(comp(0.5, -3.0, 4.0))["outcome"].tolist()
-    assert wide == ["inconclusive"] * 5
+    assert wide == ["inconclusive"] * 4
 
 
 def test_too_few_folds_or_no_dataset_is_not_evaluable(fake):
@@ -262,7 +258,7 @@ def test_paper_comparison(fake):
     swa = table.loc[("cnae-9", "SWA")]
     assert swa["same_sign"] and not swa["compatible"]   # -30 against -37.5, threshold ~6.6
     assert table.loc[("cnae-9", "MU")]["compatible"]     # +6 against +6.94
-    assert table.loc[("credit-g", "SWA")]["same_sign"] is None  # the paper's effect is 0
+    assert table.loc[("mfeat-factors", "SE")]["same_sign"] is None  # the paper's effect is 0
     se = get(fake.tables["comparisons"], dataset="cnae-9", group="single", label="SWA")["se"]
     assert swa["threshold"] == pytest.approx(2 * math.hypot(se, 3.3))
 
@@ -271,13 +267,12 @@ def test_paper_comparison(fake):
 
 def test_grid_boundary_of_grids_that_differ(monkeypatch):
     """Each winner is counted against the grid of its dataset; 'all' adds them up."""
-    monkeypatch.setitem(exp.DATASET_GRIDS, "credit-g", {"lr": (0.01, 0.03, 0.3)})
-    monkeypatch.setitem(exp.EXCLUDED, "credit-g", ())
-    wins = pd.DataFrame({"dataset": ["credit-g", "cnae-9", "cnae-9"], "config": "B1",
-                         "winner": True, "lr": [0.3, 0.1, 0.01], "momentum": 0.5,
-                         "weight_decay": [0.0, 0.01, 0.0], "units": 64})
+    monkeypatch.setitem(exp.DATASET_GRIDS, "adult", {"lr": (0.01, 0.03, 0.3)})
+    wins = pd.DataFrame({"dataset": ["adult", "cnae-9", "cnae-9"], "config": "B1",
+                         "winner": True, "lr": [0.3, 0.1, 0.01], "momentum": 0.9,
+                         "weight_decay": [0.0, 0.01, 0.0], "units": 256})
     bound = an.grid_boundary(wins)
-    lr = get(bound, dataset="credit-g", config="B1", parameter="lr")
+    lr = get(bound, dataset="adult", config="B1", parameter="lr")
     assert (lr["high"], lr["at_low"], lr["at_high"]) == (0.3, 0, 1)
     lr = get(bound, dataset="all", config="B1", parameter="lr")
     assert lr["low"] == 0.01 and math.isnan(lr["high"])  # 0.3 or 0.1, by dataset
@@ -291,24 +286,17 @@ def test_chosen_values(fake):
     sums = chosen.groupby(["dataset", "config", "parameter"]).agg(
         count=("count", "sum"), n=("n_winners", "first"))
     assert (sums["count"] == sums["n"]).all()
-    assert set(chosen[chosen.config == "B0"]["parameter"]) == {"lr", "momentum", "units",
-                                                               "layers", "numeric"}
-    # cnae-9: momentum and units fixed, numeric standard only
-    assert set(chosen[(chosen.config == "B0") & (chosen.dataset == "cnae-9")]["parameter"]) == {
-        "lr", "layers"}
+    # momentum, units and numeric have one value only
+    assert set(chosen[chosen.config == "B0"]["parameter"]) == {"lr", "layers"}
     assert set(chosen[chosen.config == "XGB"]["parameter"]) == set(xgb.GRID)
-    b1 = wins[(wins.config == "B1") & (wins.dataset == "credit-g")]
-    row = get(chosen, dataset="credit-g", config="B1", parameter="lr", value=0.01)
+    b1 = wins[(wins.config == "B1") & (wins.dataset == "adult")]
+    row = get(chosen, dataset="adult", config="B1", parameter="lr", value=0.01)
     assert row["count"] == (b1["lr"] == 0.01).sum() and row["n_winners"] == 5
     assert get(chosen, dataset="all", config="B1", parameter="lr",
                value=0.01)["n_winners"] == 5 * len(DATASETS)
     rate = chosen[(chosen.config == "B1+DO") & (chosen.parameter == "dropout")]
-    wide = set(exp.DATASET_GRIDS["credit-g"]["dropout"])
-    assert set(rate[rate.dataset == "cnae-9"]["value"]) == set(exp.GRID["dropout"])
-    assert set(rate[rate.dataset == "credit-g"]["value"]) == wide
-    every = set(exp.GRID["dropout"]).union(*(g.get("dropout", ())
-                                             for g in exp.DATASET_GRIDS.values()))
-    assert set(rate[rate.dataset == "all"]["value"]) == every  # every value of every grid
+    for dataset in (*DATASETS, "all"):
+        assert set(rate[rate.dataset == dataset]["value"]) == set(exp.GRID["dropout"])
 
 
 def test_grid_boundary_only_for_parameters_with_three_values(fake):
@@ -317,12 +305,9 @@ def test_grid_boundary_only_for_parameters_with_three_values(fake):
     assert params["cnae-9", "B1"] == params["cnae-9", "CT"] == {"lr", "weight_decay"}
     assert params["cnae-9", "B0"] == {"lr"}
     assert params["cnae-9", "XGB"] == {"learning_rate", "max_depth"}
-    # credit-g and phoneme have 3 values of dropout and mixup_alpha (DATASET_GRIDS)
-    assert params["credit-g", "CT"] == {"lr", "weight_decay", "dropout", "mixup_alpha"}
-    assert params["all", "CT"] == params["credit-g", "CT"]
+    assert params["all", "CT"] == params["adult", "CT"] == {"lr", "weight_decay"}
     row = get(bound, dataset="all", config="B1", parameter="weight_decay")
-    # the highest weight decay differs between datasets (credit-g 0.03): no common value
-    assert row["low"] == 0.0 and math.isnan(row["high"])
+    assert (row["low"], row["high"]) == (0.0, 0.01)
     assert (bound["at_low"] + bound["at_high"] <= bound["n_winners"]).all()
     wins = fake.tables["winners"]
     b1 = wins[(wins.config == "B1") & wins.winner]
@@ -330,11 +315,7 @@ def test_grid_boundary_only_for_parameters_with_three_values(fake):
     row = get(bound, dataset="all", config="B1", parameter="lr")
     assert (row["low"], row["high"]) == (0.01, 0.1)
     assert row["at_high"] == (b1["lr"] == 0.1).sum()
-    three = [d for d in DATASETS if len(exp.DATASET_GRIDS.get(d, {}).get("dropout", ())) >= 3]
-    assert three == ["credit-g", "phoneme"]
-    assert get(bound, dataset="all", config="CT", parameter="dropout")["n_winners"] == len(
-        wins[(wins.config == "CT") & wins.winner & wins.dataset.isin(three)])
-    assert get(bound, dataset="credit-g", config="B1+BN", parameter="lr")["n_winners"] == 4
+    assert get(bound, dataset="adult", config="B1+BN", parameter="lr")["n_winners"] == 4
 
 
 # ------------------------------------------------------------------ times
@@ -343,13 +324,13 @@ def test_times_per_training_include_the_shared_trainings(fake):
     times = fake.tables["times_per_training"]
 
     def mean(config):
-        return get(times, dataset="phoneme", config=config)["seconds_mean"]
+        return get(times, dataset="bank-marketing", config=config)["seconds_mean"]
 
     assert mean("B1") == mean("B0") == mean("B1+SE") == mean("B0+SWA") == 1.0  # rows of B1
     assert mean("CT") == mean("CT-SE") == 4.0 and mean("CT-DO") == 3.0
     assert mean("XGB") == 0.5
-    assert get(times, dataset="phoneme", config="B0")["trainings"] == len(
-        exp.grid("B0", "phoneme")) * 5
+    assert get(times, dataset="bank-marketing", config="B0")["trainings"] == len(
+        exp.grid("B0", "bank-marketing")) * 5
 
 
 def test_total_time_counts_each_training_once(fake):
@@ -369,70 +350,71 @@ def test_total_time_counts_each_training_once(fake):
 # -------------------------------------------------- missing runs: stop
 
 def test_a_missing_final_run_stops_the_analysis(small):
-    fr.rewrite(small, "credit-g", "B1", 0, lambda r: (r["phase"], r["seed"]) != ("final", 3))
-    assert problems(small) == ["credit-g/B1/fold0: final seeds [3] missing"]
+    fr.rewrite(small, "adult", "B1", 0, lambda r: (r["phase"], r["seed"]) != ("final", 3))
+    assert problems(small) == ["adult/B1/fold0: final seeds [3] missing"]
     with pytest.raises(ValueError, match="1 problems"):
-        an.analyze(small, ("credit-g",), (0, 1))
+        an.analyze(small, ("adult",), (0, 1))
 
 
 def test_a_missing_rerun_stops_the_analysis(small):
-    winner = an.fold_report(small, "credit-g", "CT", 1)["winner"]
-    fr.rewrite(small, "credit-g", "CT", 1, lambda r: (r["phase"], r["seed"]) != ("rerun", 102)
+    winner = an.fold_report(small, "adult", "CT", 1)["winner"]
+    fr.rewrite(small, "adult", "CT", 1, lambda r: (r["phase"], r["seed"]) != ("rerun", 102)
                or r["params"] != winner)
     found = problems(small)
-    assert len(found) == 1 and found[0].startswith("credit-g/CT/fold1: CT: runs missing for")
+    assert len(found) == 1 and found[0].startswith("adult/CT/fold1: CT: runs missing for")
 
 
 def test_a_missing_search_run_stops_the_analysis(small):
-    first = exp.grid("B1", "credit-g")[0]  # weight_decay 0: also a search run of B0
-    fr.rewrite(small, "credit-g", "B1", 0, lambda r: not (r["phase"] == "search"
+    first = exp.grid("B1", "adult")[0]  # weight_decay 0: also a search run of B0
+    fr.rewrite(small, "adult", "B1", 0, lambda r: not (r["phase"] == "search"
                                                          and r["params"] == first))
     found = problems(small)
-    assert "credit-g/B1/fold0: 1 of 200 search runs missing" in found
-    assert "credit-g/B0/fold0: 1 of 40 search runs missing" in found
+    b1, b0 = len(exp.grid("B1", "adult")), len(exp.grid("B0", "adult"))
+    assert f"adult/B1/fold0: 1 of {b1} search runs missing" in found
+    assert f"adult/B0/fold0: 1 of {b0} search runs missing" in found
 
 
 def test_a_missing_xgboost_run_stops_the_analysis(small):
-    fr.rewrite(small, "credit-g", "XGB", 1, lambda r: r["phase"] != "final")
-    assert problems(small) == ["credit-g/XGB/fold1: final seeds [0] missing"]
+    fr.rewrite(small, "adult", "XGB", 1, lambda r: r["phase"] != "final")
+    assert problems(small) == ["adult/XGB/fold1: final seeds [0] missing"]
 
 
 def test_final_runs_must_use_the_winner(small):
-    winner = an.fold_report(small, "credit-g", "B1", 0)["winner"]
-    other = next(p for p in exp.grid("B1", "credit-g") if p != winner)
+    winner = an.fold_report(small, "adult", "B1", 0)["winner"]
+    other = next(p for p in exp.grid("B1", "adult") if p != winner)
     res.append_record(small, res.make_record(
-        "credit-g", "B1", 0, "final", 0, other, {"bacc": 0.9, "loss": 0.3},
+        "adult", "B1", 0, "final", 0, other, {"bacc": 0.9, "loss": 0.3},
         test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu", commit="abc"))
-    assert problems(small) == ["credit-g/B1/fold0: final runs with parameters other than "
+    assert problems(small) == ["adult/B1/fold0: final runs with parameters other than "
                                "the winner's"]
 
 
 def test_final_runs_without_a_winner_are_a_problem(small):
-    assert an.fold_report(small, "credit-g", "B1+DO", 0)["winner"] is None  # fr.diverges
-    params = exp.grid("B1+DO", "credit-g")[0]
+    assert an.fold_report(small, "adult", "B1+DO", 0)["winner"] is None  # fr.diverges
+    params = exp.grid("B1+DO", "adult")[0]
     res.append_record(small, res.make_record(
-        "credit-g", "B1+DO", 0, "final", 0, params, {"bacc": 0.9, "loss": 0.3},
+        "adult", "B1+DO", 0, "final", 0, params, {"bacc": 0.9, "loss": 0.3},
         test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu", commit="abc"))
-    assert problems(small) == ["credit-g/B1+DO/fold0: final runs without a winner"]
+    assert problems(small) == ["adult/B1+DO/fold0: final runs without a winner"]
 
 
 def test_runs_outside_the_grid_are_a_problem(small):
-    path = res.result_path(small, "credit-g", "XGB", 0)
+    path = res.result_path(small, "adult", "XGB", 0)
     row = res.read_records(path)[0]
     row["params"] = {**row["params"], "max_depth": 4}
     with open(path, "a") as handle:
         handle.write(json.dumps(row) + "\n")
-    assert problems(small) == ["credit-g/XGB/fold0: runs outside the current grid (the design "
+    assert problems(small) == ["adult/XGB/fold0: runs outside the current grid (the design "
                                "changed after these runs)"]
 
 
 def test_warnings_on_fake_results_and_mixed_versions(small):
     search.claim_root(small, "fake")
-    rows = res.read_records(res.result_path(small, "credit-g", "CT", 1))
-    fr.rewrite(small, "credit-g", "CT", 1, lambda r: False)
+    rows = res.read_records(res.result_path(small, "adult", "CT", 1))
+    fr.rewrite(small, "adult", "CT", 1, lambda r: False)
     for row in rows:
         res.append_record(small, {**row, "commit": "def-dirty", "torch": "0.0"})
-    warnings = an.check_completeness(small, ("credit-g",), (0, 1))["warnings"]
+    warnings = an.check_completeness(small, ("adult",), (0, 1))["warnings"]
     assert warnings[0].startswith("fake results")
     assert any("2 code versions" in w for w in warnings)
     assert any("uncommitted" in w for w in warnings)
@@ -443,22 +425,22 @@ def test_warnings_on_fake_results_and_mixed_versions(small):
 
 def test_script_on_part_of_the_results(small, tmp_path, capsys):
     out = tmp_path / "analysis"
-    assert run_script("--root", small, "--out", out, "--datasets", "credit-g",
+    assert run_script("--root", small, "--out", out, "--datasets", "adult",
                       "--folds", 0, 1, "--no-figures") == 0
     for name in (*(f"{table}.csv" for table in script().CSV_TABLES), "hypotheses.md"):
         assert (out / name).exists(), name
     summary = pd.read_csv(out / "summary.csv")
-    assert set(summary["dataset"]) == {"credit-g"} and (summary["n_folds_expected"] == 2).all()
+    assert set(summary["dataset"]) == {"adult"} and (summary["n_folds_expected"] == 2).all()
     assert "params" not in pd.read_csv(out / "winners.csv")
     assert not (out / "figures").exists()
 
 
 def test_script_stops_on_missing_runs(small, tmp_path, capsys):
-    fr.rewrite(small, "credit-g", "B1", 0, lambda r: r["phase"] != "final")
-    assert run_script("--root", small, "--out", tmp_path / "a", "--datasets", "credit-g",
+    fr.rewrite(small, "adult", "B1", 0, lambda r: r["phase"] != "final")
+    assert run_script("--root", small, "--out", tmp_path / "a", "--datasets", "adult",
                       "--folds", 0, 1, "--no-figures") == 1
     err = capsys.readouterr().err
-    assert "analysis stopped" in err and "credit-g/B1/fold0: final seeds" in err
+    assert "analysis stopped" in err and "adult/B1/fold0: final seeds" in err
     assert not (tmp_path / "a").exists()
 
 

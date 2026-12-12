@@ -15,8 +15,6 @@ from sklearn.preprocessing import OneHotEncoder, QuantileTransformer
 
 # OpenML task ids, from Table 9 of Kadra et al. (2021).
 TASK_IDS = {
-    "credit-g": 233088,
-    "phoneme": 233103,
     "mfeat-factors": 233093,
     "cnae-9": 233108,
     "adult": 233099,
@@ -26,8 +24,6 @@ DATASETS = tuple(TASK_IDS)
 
 # Expected (instances, input features, classes), checked after download.
 EXPECTED_SHAPES = {
-    "credit-g": (1000, 20, 2),
-    "phoneme": (5404, 5, 2),
     "mfeat-factors": (2000, 216, 10),
     "cnae-9": (1080, 856, 9),
     "adult": (48842, 14, 2),
@@ -263,7 +259,7 @@ def load_fold(dataset, fold, final=False, numeric="standard"):
     )
 
 
-def fake_fold(dataset="credit-g", fold=0, final=False, numeric="standard"):
+def fake_fold(dataset="mfeat-factors", fold=0, final=False, numeric="standard"):
     """Random data with the same interface, to develop the training code offline.
 
     Labels are random: accuracies obtained on it are meaningless.

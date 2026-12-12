@@ -72,7 +72,7 @@ def test_grid_is_the_one_of_the_proposal():
     {"params": {"learning_rate": 0.3, "max_depth": 3}},   # parameter missing
 ])
 def test_check_run_rejects_runs_outside_the_design(change):
-    good = {"dataset": "credit-g", "fold": 0, "phase": "search", "seed": 100,
+    good = {"dataset": "adult", "fold": 0, "phase": "search", "seed": 100,
             "params": dict(SMALL)}
     xgb.check_run(**good)
     xgb.check_run(**{**good, "phase": "final", "seed": 0})
@@ -239,12 +239,12 @@ def fake_loader(events):
 
 def run(root, events, **kwargs):
     kwargs.setdefault("train", FakeTrain(events))
-    return xgb.run_fold(root, "credit-g", 0, load=fake_loader(events), commit="abc",
+    return xgb.run_fold(root, "adult", 0, load=fake_loader(events), commit="abc",
                         log=lambda message: None, **kwargs)
 
 
 def saved(root):
-    return res.read_records(res.result_path(root, "credit-g", xgb.CONFIG, 0))
+    return res.read_records(res.result_path(root, "adult", xgb.CONFIG, 0))
 
 
 def comparable(root):
@@ -287,7 +287,7 @@ def test_resume_trains_nothing_and_an_interruption_loses_nothing(tmp_path):
 
 def test_saved_run_outside_the_grid_stops_the_fold(tmp_path):
     values = {"bacc": 0.8, "loss": 0.4}
-    record = xgb.make_record("credit-g", 0, "search", 100, SMALL, values, values,
+    record = xgb.make_record("adult", 0, "search", 100, SMALL, values, values,
                              seconds=1.0, commit="abc")
     record["params"] = {**SMALL, "max_depth": 4}  # as if the grid had changed since
     res.append_record(tmp_path, record)
@@ -306,7 +306,7 @@ def test_no_valid_search_run_gives_no_final_run(tmp_path):
 def test_rows_are_read_with_those_of_the_mlp(tmp_path):
     run(tmp_path, [])
     values = {"bacc": 0.8, "loss": 0.4}
-    mlp = res.make_record("credit-g", "B1", 0, "search", 100, exp.grid("B1")[0], values,
+    mlp = res.make_record("adult", "B1", 0, "search", 100, exp.grid("B1", "adult")[0], values,
                           values, seconds=1.0, device="cpu", commit="abc", torch_version="x")
     res.append_record(tmp_path, mlp)
     table = res.load_all(tmp_path)
@@ -316,14 +316,14 @@ def test_rows_are_read_with_those_of_the_mlp(tmp_path):
     assert boosted["lr"].isna().all() and table.loc[table["config"] == "B1",
                                                     "learning_rate"].isna().all()
     # the MLP selection and its checks do not see the XGBoost rows
-    assert len(res.load_selection_rows(tmp_path, "credit-g", "B1", 0)) == 1
-    search.check_saved_rows(tmp_path, "credit-g", 0)
+    assert len(res.load_selection_rows(tmp_path, "adult", "B1", 0)) == 1
+    search.check_saved_rows(tmp_path, "adult", 0)
 
 
 def test_whole_fold_with_real_training(tmp_path, monkeypatch):
     monkeypatch.setattr(xgb, "GRID", {"learning_rate": (0.3,), "max_depth": (2, 3),
                                       "n_estimators": (10,)})
-    summary = xgb.run_fold(tmp_path, "credit-g", 0, load=lambda d, f, final: imbalanced(final),
+    summary = xgb.run_fold(tmp_path, "adult", 0, load=lambda d, f, final: imbalanced(final),
                            commit="abc", log=lambda message: None)
     assert summary.trained == 3 and summary.winners["XGB"] in xgb.grid()
     final = [r for r in saved(tmp_path) if r["phase"] == "final"]
@@ -335,11 +335,11 @@ def test_script_runs_only_the_models_asked(tmp_path):
     out = tmp_path / "pilot"
     done = subprocess.run(
         [sys.executable, "scripts/run_experiments.py", "--fake", "--models", "xgb",
-         "--datasets", "credit-g", "--folds", "0", "--out", str(out)],
+         "--datasets", "cnae-9", "--folds", "0", "--out", str(out)],
         cwd=REPO, capture_output=True, text=True, check=True)
     assert "models xgb," in done.stdout
     assert sorted(p.parent.name for p in out.glob("raw/*/*/fold0.jsonl")) == ["XGB"]
-    assert len(res.read_records(out / "raw/credit-g/XGB/fold0.jsonl")) == 19
+    assert len(res.read_records(out / "raw/cnae-9/XGB/fold0.jsonl")) == 19
 
 
 def test_import_order_is_read_from_sys_modules():

@@ -42,7 +42,7 @@ Datasets (OpenML, all among the 40 of the paper):
     search.py                   protocol of one fold: search, selection, final runs
     xgb.py                      XGBoost with the same protocol
     results.py                  writing and reading the runs (JSON Lines)
-    analysis.py                 checks, comparisons, intervals, hypotheses, times
+    analysis.py                 checks, comparisons, intervals, hypotheses
     figures.py                  tables and figures
     retrain.py                  curves of every configuration (by retraining the winners)
     paper.py                    numbers from the paper (Tables 2 and 11)
@@ -83,9 +83,9 @@ On Linux without a GPU: first install the CPU-only build of PyTorch 2.15.0
 
 The whole design (the 4 datasets, 20 MLP configurations + XGBoost, 5 folds):
 
-  python scripts/run_experiments.py --no-git --out results/rerun --jobs 4 --datasets mfeat-factors cnae-9 adult bank-marketing
-  python scripts/retrain_curves.py --root results/rerun --jobs 4 --datasets mfeat-factors cnae-9 adult bank-marketing
-  python scripts/run_analysis.py --root results/rerun --datasets mfeat-factors cnae-9 adult bank-marketing
+  python scripts/run_experiments.py --no-git --out results/rerun --jobs 4
+  python scripts/retrain_curves.py --root results/rerun --jobs 4
+  python scripts/run_analysis.py --root results/rerun
 
 
 5. PROTOCOL
@@ -125,8 +125,8 @@ momentum 0.9; L2 0 / 1e-4 / 1e-3 / 1e-2; 256 units; 6 or 2 hidden layers; Dropou
 ----------
 
 All numbers come from results/real/analysis/ (summary.csv, comparisons.csv,
-hypotheses.csv, times_per_training.csv, times_total.csv). Figures: effects_matrix and
-curves_<dataset> in results/real/analysis/figures/.
+hypotheses.csv). Figures: effects_matrix and curves_<dataset> in
+results/real/analysis/figures/.
 
 6.1 Balanced accuracy (%), training / validation / test, mean over the 5 folds
 

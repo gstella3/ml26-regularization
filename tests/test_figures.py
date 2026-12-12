@@ -28,16 +28,16 @@ def test_main_table(fake):
     assert list(main.index) == [*an.CONFIGS, *figures.PAPER_ROWS]
     assert len(main.columns) == len(DATASETS) * 4
     assert main.loc["B0+SWA", ("cnae-9", "Paper")] == "50.0"   # 87.5 - 37.5
-    assert main.loc["B0+L2", ("credit-g", "Paper")] == "69.3"  # 69.41 - 0.11 (WD)
-    assert main.loc["B1", ("credit-g", "Paper")] == ""         # no counterpart in the paper
+    assert main.loc["B0+L2", ("adult", "Paper")] == "77.0"  # 76.89 + 0.10 (WD)
+    assert main.loc["B1", ("adult", "Paper")] == ""         # no counterpart in the paper
     assert main.loc["Paper: MLP", ("cnae-9", "Test")] == "87.5"
-    assert main.loc["B1", ("phoneme", "Train")] == "95.0 ± 0.0"
-    assert "[" not in main.loc["B1", ("credit-g", "Test")]
+    assert main.loc["B1", ("bank-marketing", "Train")] == "95.0 ± 0.0"
+    assert "[" not in main.loc["B1", ("adult", "Test")]
     # folds without a value are marked [n/N]
-    assert main.loc["B1+BN", ("credit-g", "Test")].endswith(" [4/5]")
-    assert main.loc["B1+BN", ("credit-g", "Val")].endswith(" [4/5]")
-    assert main.loc["CT-DO", ("credit-g", "Test")].endswith(" [4/5]")
-    assert not main.loc["CT-DO", ("credit-g", "Val")].endswith("]")  # it has its winners
+    assert main.loc["B1+BN", ("adult", "Test")].endswith(" [4/5]")
+    assert main.loc["B1+BN", ("adult", "Val")].endswith(" [4/5]")
+    assert main.loc["CT-DO", ("adult", "Test")].endswith(" [4/5]")
+    assert not main.loc["CT-DO", ("adult", "Val")].endswith("]")  # it has its winners
     assert figures.table_markdown(main).count("\n") == len(main) + 2
 
 
@@ -104,13 +104,13 @@ def test_best_configurations_on_validation():
         row("B1+DO", 95.0),
         row("CT-SWA", 94.0),
         row("B1", float("nan")),
-        row("B1+BN", 99.5, dataset="phoneme")])
+        row("B1+BN", 99.5, dataset="adult")])
     # tie: B1+DO comes before B1+MU in CONFIGS; the test values play no part
     assert figures.best_on_validation(summary, "cnae-9") == [("B1+DO", 95.0),
                                                              ("B1+MU", 95.0 + 1e-12)]
     assert [c for c, _ in figures.best_on_validation(summary, "cnae-9", n=3)] == [
         "B1+DO", "B1+MU", "CT-SWA"]
-    assert figures.best_on_validation(summary, "credit-g") == []
+    assert figures.best_on_validation(summary, "bank-marketing") == []
 
 
 def test_learning_curves_of_the_best_configurations(fake, tmp_path, monkeypatch):
@@ -164,13 +164,13 @@ def test_whole_script_writes_every_file(fake, tmp_path):
 
 def test_figures_of_part_of_the_results(fake, tmp_path):
     """One dataset and two folds, without retrained curves: no learning curves."""
-    tables = an.analyze(fake.root, ("credit-g",), (2, 3))
+    tables = an.analyze(fake.root, ("adult",), (2, 3))
     with pytest.warns(UserWarning, match="no retrained curves"):
         written = figures.make_all(tmp_path, tables)
     assert [p.name for p in written] == ["effects_matrix.png"]
     table = figures.main_table(tables["summary"])
-    assert list(table.columns.get_level_values(0).unique()) == ["credit-g"]
-    assert table.loc["B1+BN", ("credit-g", "Test")].endswith(" [1/2]")  # fold 3: no winner
+    assert list(table.columns.get_level_values(0).unique()) == ["adult"]
+    assert table.loc["B1+BN", ("adult", "Test")].endswith(" [1/2]")  # fold 3: no winner
     compact = pd.read_csv(tmp_path / "main_table_compact.csv", header=[0, 1], index_col=0)
     assert list(compact.index) == list(figures.COMPACT_ROWS)  # the rows fixed in advance
 
@@ -180,12 +180,12 @@ def test_datasets_of_tables_and_matrix(fake, tmp_path, monkeypatch):
     headers, tables = [], []
     monkeypatch.setattr(figures, "_save", lambda fig, path: headers.append(
         [t.get_text() for ax in fig.axes for t in ax.texts if t.get_text() in DATASETS]))
-    for datasets in (None, ("phoneme", "adult")):
+    for datasets in (None, ("cnae-9", "adult")):
         with pytest.warns(UserWarning, match="no retrained curves"):
             figures.make_all(tmp_path, fake.tables, datasets=datasets)
         table = pd.read_csv(tmp_path / "main_table.csv", header=[0, 1], index_col=0)
         tables.append(list(table.columns.get_level_values(0).unique()))
-    assert headers == tables == [list(figures.FIGURE_DATASETS), ["phoneme", "adult"]]
+    assert headers == tables == [list(figures.FIGURE_DATASETS), ["cnae-9", "adult"]]
 
 
 def test_learning_curves_of_folds_without_a_winner(fake, tmp_path, monkeypatch):
@@ -194,21 +194,21 @@ def test_learning_curves_of_folds_without_a_winner(fake, tmp_path, monkeypatch):
     labels = []
     monkeypatch.setattr(figures, "_save", lambda fig, path: labels.append(
         [t.get_text() for legend in fig.legends for t in legend.get_texts()]))
-    # credit-g fold 3: BN alone always diverges, so B1+BN has no winner there
-    with pytest.warns(UserWarning, match="no curves for credit-g/B1\\+BN, fold 3"):
-        figures.plot_curves(curves_all, "credit-g", 3, tmp_path / "x", wins, ("B0", "B1+BN"))
+    # adult fold 3: BN alone always diverges, so B1+BN has no winner there
+    with pytest.warns(UserWarning, match="no curves for adult/B1\\+BN, fold 3"):
+        figures.plot_curves(curves_all, "adult", 3, tmp_path / "x", wins, ("B0", "B1+BN"))
     assert labels[-1][0] == "B0"
     # mean over the 5 folds: B1+BN from the 4 folds with a winner, said in the legend
-    figures.plot_curves(curves_all, "credit-g", range(N_FOLDS), tmp_path / "x", wins,
+    figures.plot_curves(curves_all, "adult", range(N_FOLDS), tmp_path / "x", wins,
                         ("B0", "B1+BN"))
     assert labels[-1][:2] == ["B0", "B1+BN (4/5 folds)"]
 
 
 def test_retrain_notes(tmp_path):
     assert figures.retrain_notes(tmp_path) == {}
-    pd.DataFrame({"dataset": ["cnae-9", "cnae-9", "phoneme"], "fold": [0, 1, 0],
+    pd.DataFrame({"dataset": ["cnae-9", "cnae-9", "bank-marketing"], "fold": [0, 1, 0],
                   "max_diff_bacc": [0.0, 0.0, 0.03]}).to_csv(tmp_path / retrain.CHECK_FILE,
                                                              index=False)
     notes = figures.retrain_notes(tmp_path)
     assert "identical" in notes["cnae-9"]
-    assert "another machine" in notes["phoneme"] and "3.0 points" in notes["phoneme"]
+    assert "another machine" in notes["bank-marketing"] and "3.0 points" in notes["bank-marketing"]

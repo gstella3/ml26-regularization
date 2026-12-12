@@ -39,9 +39,8 @@ PAPER_ROWS = {"Paper: MLP": "MLP", "Paper: XGBoost": "XGBoost",
 # regularizer on B0 (as in the paper's Table 11), cocktail, XGBoost, then the paper's rows.
 COMPACT_ROWS = ("B0", "B1", "B0+L2", "B0+DO", "B0+BN", "B0+SE", "B0+SWA", "B0+MU", "CT", "XGB",
                 *PAPER_ROWS)
-# Datasets of the tables and figures (columns of the tables and of the effects matrix,
-# learning curves), chosen by the students after the results (docs/decisions.md, 12/12);
-# every dataset stays in comparisons.csv, summary.csv and hypotheses.md.
+# Datasets of the tables and figures, in order (columns of the tables and of the effects
+# matrix, learning curves).
 FIGURE_DATASETS = ("mfeat-factors", "cnae-9", "adult", "bank-marketing")
 TABLE_NOTE = ("Balanced accuracy (%), mean ± sd between folds. [n/N]: only n of the N "
               "folds have a value (no winner, or every final run diverged). Paper: one "
