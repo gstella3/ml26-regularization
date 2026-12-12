@@ -37,10 +37,11 @@ Esecuzione degli esperimenti: sezione 2 (in locale) e 3 (Colab); protocollo:
     ├── splits/                       assegnazione degli esempi alle 5 parti (in Git)
     ├── docs/                         documentazione tecnica (reference/: consegna e paper)
     ├── notebooks/
+    │   ├── local_runner.ipynb        run, curve e analisi su macOS, Windows o Linux
     │   ├── colab_runner.ipynb        solo per avviare i run su Colab
-    │   └── mac_runner.ipynb          run sul Mac, curve e analisi dei 6 dataset in results/real6
+    │   └── mac_runner.ipynb          run sul Mac, curve e analisi dei 6 dataset in results/real
     ├── tests/                        test con pytest
-    └── results/                      risultati e analisi (tutta la cartella è fuori da Git)
+    └── results/                      risultati e analisi (fuori da Git, tranne results/real)
 
 Rete, training e regolarizzatori: [docs/model.md](docs/model.md) e
 [docs/regularizers.md](docs/regularizers.md); analisi: [docs/analysis.md](docs/analysis.md).
@@ -61,7 +62,7 @@ Interfaccia e preprocessing: [docs/data.md](docs/data.md). `load_fold` richiede 
 `splits/`. Se mancano: `python scripts/make_splits.py`, poi commit. Non rigenerarli dopo
 l'inizio degli esperimenti.
 
-## 2. Esecuzione in locale (Linux o macOS)
+## 2. Esecuzione in locale (macOS, Linux o Windows)
 
 Prima volta:
 
@@ -78,6 +79,10 @@ pacchetti.
 
 Su Linux senza GPU NVIDIA: prima di `pip install -r requirements.txt` installare PyTorch
 solo CPU, della stessa versione, con il comando indicato su https://pytorch.org/get-started/locally/
+
+Su Windows: `py -m venv .venv` e `.venv\Scripts\activate` al posto delle due righe con `python3` e
+`source`. Per il notebook `notebooks/local_runner.ipynb` serve anche Jupyter (`pip install notebook`,
+o VS Code con l'estensione Jupyter): esegue run, curve e analisi con più processi.
 
 Su macOS XGBoost richiede OpenMP di Homebrew: `brew install libomp` (senza, il resto del
 pacchetto funziona, XGBoost no). Ordine di caricamento e thread: [docs/search.md](docs/search.md),
@@ -110,7 +115,7 @@ processi) basta rilanciare lo stesso comando. Una cartella di risultati veri acc
 commit**: se il codice è cambiato lo script si ferma, e per i nuovi run serve un'altra cartella
 `--out` (per esempio `results/v2`). Anche un file non aggiunto a Git conta come modifica non
 salvata: per questo le cartelle `--out` di esperimenti e analisi vanno dentro `results/`, che Git
-ignora, o fuori dal repository.
+ignora (tranne `results/real`, che è in Git), o fuori dal repository.
 
 Analisi (si ferma se manca un run; file scritti e opzioni in [docs/analysis.md](docs/analysis.md)):
 
@@ -118,10 +123,9 @@ Analisi (si ferma se manca un run; file scritti e opzioni in [docs/analysis.md](
     python scripts/retrain_curves.py --root results/real --jobs 4                     # curve di tutte
     python scripts/run_analysis.py --root results/real                                # tutto
 
-I risultati veri dei 4 dataset stanno in `results/real` (run, curve riaddestrate, analisi; i
-run precedenti sono in `results/old`): vedi `notebooks/mac_runner.ipynb` e
-[docs/decisions.md](docs/decisions.md) (08/12). Su questo ramo (`feature/new-datasets`) il
-notebook scrive in `results/real6`, con adult e bank-marketing (decisions.md, 09/12).
+I risultati veri dei 6 dataset stanno in `results/real` (run, curve riaddestrate, analisi); i
+run precedenti, il pilota e le figure di prova sono in `results/old`: vedi
+`notebooks/mac_runner.ipynb` e [docs/decisions.md](docs/decisions.md) (09/12 e 12/12).
 
 In VS Code: `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv`.
 

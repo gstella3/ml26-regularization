@@ -31,6 +31,9 @@ def main(argv=None):
     parser.add_argument("--compact-configs", nargs="+", default=None,
                         help="rows of the compact table, in order "
                              "(default: figures.COMPACT_ROWS, fixed before the experiments)")
+    parser.add_argument("--matrix-datasets", nargs="+", choices=DATASETS, default=None,
+                        help="columns of the effects matrix, in order "
+                             "(default: figures.MATRIX_DATASETS)")
     parser.add_argument("--curves-all", default=None,
                         help=f"retrained curves of every configuration "
                              f"(default: <root>/{retrain.FOLDER})")
@@ -49,11 +52,12 @@ def main(argv=None):
     for name in CSV_TABLES:
         tables[name].drop(columns="params", errors="ignore").to_csv(out / f"{name}.csv",
                                                                     index=False)
-    (out / "hypotheses.md").write_text(an.format_hypotheses(tables["hypotheses"]))
+    (out / "hypotheses.md").write_text(an.format_hypotheses(tables["hypotheses"]),
+                                      encoding="utf-8")
     if not args.no_figures:
         curves_all = Path(args.curves_all or Path(args.root) / retrain.FOLDER)
         figures.make_all(out / "figures", tables, compact_configs=args.compact_configs,
-                         curves_all=curves_all)
+                         curves_all=curves_all, matrix_datasets=args.matrix_datasets)
     print(f"written to {out}")
     return 0
 

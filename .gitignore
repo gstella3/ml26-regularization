@@ -1,7 +1,9 @@
 .venv/
 data/
-# everything a run or an analysis writes: an untracked file makes the code -dirty
-results/
+# everything a run or an analysis writes: an untracked file makes the code -dirty;
+# only the final results (results/real) are in Git, to share them
+results/*
+!results/real/
 .env
 .ipynb_checkpoints/
 __pycache__/

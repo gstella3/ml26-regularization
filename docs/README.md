@@ -13,8 +13,9 @@ Indice e stato dei lavori. Ultimo aggiornamento: 08/12/2026.
 | [search.md](search.md) | `search.py`, `xgb.py`, `run_experiments.py`: protocollo di un turno (MLP e XGBoost), esecuzione in parallelo, pilota | implementato e testato |
 | [analysis.md](analysis.md) | `analysis.py`, `figures.py`, `paper.py`, `retrain.py`, `run_analysis.py`, `retrain_curves.py`: controlli, confronti, ipotesi, tempi, figure, curve di tutte le configurazioni | implementato e testato |
 
-Primo e secondo run in `results/old` (il secondo in `results/old/real2`), superati; terzo run, con la profondità
-della rete nella griglia, in `results/real`, completo il 09/12 ([decisions.md](decisions.md), 08/12).
+Risultati in `results/real`: il terzo run sui 4 dataset vecchi più adult e bank-marketing, completo il 10/12.
+I run precedenti stanno in `results/old` (primo run; `real2` e `real3`, secondo e terzo run), superati
+([decisions.md](decisions.md), 08/12, 09/12 e 12/12).
 
 `reference/` contiene la specifica di consegna e l'estratto del paper: non si modificano.
 

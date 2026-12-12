@@ -39,6 +39,9 @@ PAPER_ROWS = {"Paper: MLP": "MLP", "Paper: XGBoost": "XGBoost",
 # regularizer on B0 (as in the paper's Table 11), cocktail, XGBoost, then the paper's rows.
 COMPACT_ROWS = ("B0", "B1", "B0+L2", "B0+DO", "B0+BN", "B0+SE", "B0+SWA", "B0+MU", "CT", "XGB",
                 *PAPER_ROWS)
+# Columns of the effects matrix on the poster, chosen by the students after the results
+# (docs/decisions.md, 12/12); every dataset stays in the tables and in comparisons.csv.
+MATRIX_DATASETS = ("mfeat-factors", "cnae-9", "adult", "bank-marketing")
 TABLE_NOTE = ("Balanced accuracy (%), mean ± sd between folds. [n/N]: only n of the N "
               "folds have a value (no winner, or every final run diverged). Paper: one "
               "split; for B0+X, the plain MLP of Table 2 plus the effect of X in Table 11.")
@@ -365,26 +368,30 @@ def retrain_notes(curves_root):
 
 # ------------------------------------------------------------------ all
 
-def make_all(out, tables, compact_configs=None, curves_all=None):
+def make_all(out, tables, compact_configs=None, curves_all=None, matrix_datasets=None):
     """Write, all in <out>, the tables of `tables` (analysis.analyze), the effects matrix
     (points gained over B0 by each regularizer and by the cocktail) and the learning curves
     of each dataset (write_curves: B0 and the two best configurations on validation, mean
     over the analysed folds).
 
     `compact_configs`: rows of the compact table (default COMPACT_ROWS).
+    `matrix_datasets`: columns of the effects matrix (default MATRIX_DATASETS); those not
+    analysed are left out, and if none is analysed the matrix has every analysed dataset.
     `curves_all`: folder of the retrained curves (scripts/retrain_curves.py); without
     it, no learning curves. Returns the PNG paths.
     """
     compact_configs = COMPACT_ROWS if compact_configs is None else compact_configs
+    matrix_datasets = MATRIX_DATASETS if matrix_datasets is None else matrix_datasets
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     summary, comp = tables["summary"], tables["comparisons"]
     for name, table in (("main_table", main_table(summary)),
                         ("main_table_compact", main_table(summary, compact_configs,
                                                           compact=True))):
-        (out / f"{name}.md").write_text(table_markdown(table, TABLE_NOTE))
+        (out / f"{name}.md").write_text(table_markdown(table, TABLE_NOTE), encoding="utf-8")
         table.to_csv(out / f"{name}.csv")
-    written = [plot_matrix(comp, out / "effects_matrix", len(tables["folds"]))]
+    shown = [d for d in matrix_datasets if d in set(comp["dataset"])] or None
+    written = [plot_matrix(comp, out / "effects_matrix", len(tables["folds"]), shown)]
     if curves_all is None or not Path(curves_all).exists():
         warnings.warn("no retrained curves (scripts/retrain_curves.py): no learning curves")
         return written

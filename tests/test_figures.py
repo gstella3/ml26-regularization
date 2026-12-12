@@ -173,6 +173,17 @@ def test_figures_of_part_of_the_results(fake, tmp_path):
     assert list(compact.index) == list(figures.COMPACT_ROWS)  # the rows fixed in advance
 
 
+def test_effects_matrix_columns(fake, tmp_path, monkeypatch):
+    """The matrix shows MATRIX_DATASETS by default, the datasets asked otherwise."""
+    headers = []
+    monkeypatch.setattr(figures, "_save", lambda fig, path: headers.append(
+        [t.get_text() for ax in fig.axes for t in ax.texts if t.get_text() in DATASETS]))
+    with pytest.warns(UserWarning, match="no retrained curves"):
+        figures.make_all(tmp_path, fake.tables)
+        figures.make_all(tmp_path, fake.tables, matrix_datasets=("phoneme", "adult"))
+    assert headers == [list(figures.MATRIX_DATASETS), ["phoneme", "adult"]]
+
+
 def test_learning_curves_of_folds_without_a_winner(fake, tmp_path, monkeypatch):
     curves_all = retrained(fake, tmp_path / "retrained")
     wins = fake.tables["winners"]
