@@ -1,61 +1,61 @@
-10 tasks, models xgb + mlp, 4 processes, results in /Users/cesareanzellotti/ml26-regularization/results/real6, code fbbd0fe
-[adult fold 2] XGB search done: 18 trainings, 17 s
-[adult fold 3] XGB search done: 18 trainings, 17 s
-[adult fold 1] XGB search done: 18 trainings, 17 s
-[adult fold 0] XGB search done: 18 trainings, 17 s
-[adult fold 1] XGB final done: 19 trainings, 17 s
-[adult fold 2] XGB final done: 19 trainings, 18 s
-[adult fold 3] XGB final done: 19 trainings, 19 s
-[adult fold 0] XGB final done: 19 trainings, 19 s
-[adult fold 1] search done: 384 trainings, 576 rows, 0 diverged, 18240 s
-[adult fold 2] search done: 384 trainings, 576 rows, 0 diverged, 18318 s
-[adult fold 0] search done: 384 trainings, 576 rows, 0 diverged, 18387 s
-[adult fold 3] search done: 384 trainings, 576 rows, 3 diverged, 18480 s
-[adult fold 3] rerun done: 522 trainings, 756 rows, 3 diverged, 23229 s
-[adult fold 1] rerun done: 519 trainings, 756 rows, 0 diverged, 23524 s
-[adult fold 0] rerun done: 528 trainings, 756 rows, 0 diverged, 23757 s
-[adult fold 2] rerun done: 525 trainings, 756 rows, 0 diverged, 24246 s
-[adult fold 3] final done: 597 trainings, 856 rows, 3 diverged, 25620 s
-[adult fold 3] finished in 427.3 min; configurations without a winner: none
-[adult fold 4] XGB search done: 18 trainings, 25 s
-[adult fold 4] XGB final done: 19 trainings, 27 s
-[adult fold 1] final done: 599 trainings, 856 rows, 0 diverged, 26688 s
-[adult fold 1] finished in 445.1 min; configurations without a winner: none
-[bank-marketing fold 0] XGB search done: 18 trainings, 17 s
-[bank-marketing fold 0] XGB final done: 19 trainings, 18 s
-[adult fold 0] final done: 608 trainings, 856 rows, 0 diverged, 27084 s
-[adult fold 0] finished in 451.7 min; configurations without a winner: none
-[bank-marketing fold 1] XGB search done: 18 trainings, 17 s
-[bank-marketing fold 1] XGB final done: 19 trainings, 18 s
-[adult fold 2] final done: 595 trainings, 856 rows, 0 diverged, 27166 s
-[adult fold 2] finished in 453.1 min; configurations without a winner: none
-[bank-marketing fold 2] XGB search done: 18 trainings, 17 s
-[bank-marketing fold 2] XGB final done: 19 trainings, 17 s
-[bank-marketing fold 0] search done: 384 trainings, 576 rows, 0 diverged, 16480 s
-[bank-marketing fold 1] search done: 384 trainings, 576 rows, 0 diverged, 16643 s
-[bank-marketing fold 2] search done: 384 trainings, 576 rows, 0 diverged, 16593 s
-[adult fold 4] search done: 384 trainings, 576 rows, 0 diverged, 18718 s
-[bank-marketing fold 2] rerun done: 519 trainings, 756 rows, 0 diverged, 21023 s
-[bank-marketing fold 0] rerun done: 522 trainings, 756 rows, 0 diverged, 21589 s
-[bank-marketing fold 1] rerun done: 522 trainings, 756 rows, 0 diverged, 22387 s
-[adult fold 4] rerun done: 525 trainings, 756 rows, 0 diverged, 24759 s
-[bank-marketing fold 2] final done: 594 trainings, 856 rows, 0 diverged, 23545 s
-[bank-marketing fold 2] finished in 392.7 min; configurations without a winner: none
-[bank-marketing fold 3] XGB search done: 18 trainings, 16 s
-[bank-marketing fold 3] XGB final done: 19 trainings, 17 s
-[bank-marketing fold 0] final done: 602 trainings, 856 rows, 0 diverged, 24289 s
-[bank-marketing fold 0] finished in 405.1 min; configurations without a winner: none
-[bank-marketing fold 4] XGB search done: 18 trainings, 18 s
-[bank-marketing fold 4] XGB final done: 19 trainings, 19 s
-[bank-marketing fold 1] final done: 602 trainings, 856 rows, 0 diverged, 26029 s
-[bank-marketing fold 1] finished in 434.1 min; configurations without a winner: none
-[adult fold 4] final done: 605 trainings, 856 rows, 0 diverged, 27763 s
-[adult fold 4] finished in 463.2 min; configurations without a winner: none
-[bank-marketing fold 3] search done: 384 trainings, 576 rows, 0 diverged, 11090 s
-[bank-marketing fold 4] search done: 384 trainings, 576 rows, 0 diverged, 10989 s
-[bank-marketing fold 4] rerun done: 516 trainings, 756 rows, 0 diverged, 13583 s
-[bank-marketing fold 3] rerun done: 522 trainings, 756 rows, 0 diverged, 14034 s
-[bank-marketing fold 4] final done: 596 trainings, 856 rows, 0 diverged, 15601 s
-[bank-marketing fold 4] finished in 260.3 min; configurations without a winner: none
-[bank-marketing fold 3] final done: 602 trainings, 856 rows, 0 diverged, 16020 s
-[bank-marketing fold 3] finished in 267.3 min; configurations without a winner: none
+10 tasks, models xgb + mlp, 4 processes, results in /Users/cesareanzellotti/ml26-regularization/results/real, code a61753c
+[mfeat-factors fold 1] XGB search done: 0 trainings, 0 s
+[mfeat-factors fold 0] XGB search done: 0 trainings, 0 s
+[mfeat-factors fold 2] XGB search done: 0 trainings, 0 s
+[mfeat-factors fold 3] XGB search done: 0 trainings, 0 s
+[mfeat-factors fold 1] XGB final done: 0 trainings, 0 s
+[mfeat-factors fold 0] XGB final done: 0 trainings, 0 s
+[mfeat-factors fold 2] XGB final done: 0 trainings, 0 s
+[mfeat-factors fold 3] XGB final done: 0 trainings, 0 s
+[mfeat-factors fold 2] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[mfeat-factors fold 3] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[mfeat-factors fold 0] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[mfeat-factors fold 1] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[mfeat-factors fold 1] rerun done: 48 trainings, 63 rows, 0 diverged, 62 s
+[mfeat-factors fold 3] rerun done: 78 trainings, 93 rows, 0 diverged, 149 s
+[mfeat-factors fold 2] rerun done: 99 trainings, 129 rows, 0 diverged, 153 s
+[mfeat-factors fold 0] rerun done: 99 trainings, 108 rows, 0 diverged, 207 s
+[mfeat-factors fold 1] final done: 123 trainings, 163 rows, 0 diverged, 215 s
+[mfeat-factors fold 1] finished in 3.6 min; configurations without a winner: none
+[mfeat-factors fold 4] XGB search done: 0 trainings, 0 s
+[mfeat-factors fold 4] XGB final done: 0 trainings, 0 s
+[mfeat-factors fold 4] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[mfeat-factors fold 2] final done: 179 trainings, 229 rows, 0 diverged, 260 s
+[mfeat-factors fold 2] finished in 4.3 min; configurations without a winner: none
+[cnae-9 fold 0] XGB search done: 0 trainings, 0 s
+[cnae-9 fold 0] XGB final done: 0 trainings, 0 s
+[cnae-9 fold 0] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[mfeat-factors fold 3] final done: 158 trainings, 193 rows, 0 diverged, 275 s
+[mfeat-factors fold 3] finished in 4.6 min; configurations without a winner: none
+[cnae-9 fold 1] XGB search done: 0 trainings, 0 s
+[cnae-9 fold 1] XGB final done: 0 trainings, 0 s
+[cnae-9 fold 1] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[cnae-9 fold 0] rerun done: 75 trainings, 96 rows, 3 diverged, 96 s
+[mfeat-factors fold 4] rerun done: 72 trainings, 96 rows, 0 diverged, 148 s
+[mfeat-factors fold 0] final done: 179 trainings, 208 rows, 0 diverged, 381 s
+[mfeat-factors fold 0] finished in 6.4 min; configurations without a winner: none
+[cnae-9 fold 2] XGB search done: 0 trainings, 0 s
+[cnae-9 fold 2] XGB final done: 0 trainings, 0 s
+[cnae-9 fold 2] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[cnae-9 fold 1] rerun done: 84 trainings, 126 rows, 2 diverged, 113 s
+[cnae-9 fold 0] final done: 150 trainings, 196 rows, 3 diverged, 188 s
+[cnae-9 fold 0] finished in 3.1 min; configurations without a winner: none
+[cnae-9 fold 3] XGB search done: 0 trainings, 0 s
+[cnae-9 fold 3] XGB final done: 0 trainings, 0 s
+[cnae-9 fold 3] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[cnae-9 fold 2] rerun done: 75 trainings, 108 rows, 2 diverged, 86 s
+[cnae-9 fold 1] final done: 154 trainings, 226 rows, 2 diverged, 212 s
+[cnae-9 fold 1] finished in 3.5 min; configurations without a winner: none
+[cnae-9 fold 4] XGB search done: 0 trainings, 0 s
+[cnae-9 fold 4] XGB final done: 0 trainings, 0 s
+[cnae-9 fold 4] search done: 0 trainings, 0 rows, 0 diverged, 0 s
+[mfeat-factors fold 4] final done: 147 trainings, 196 rows, 0 diverged, 327 s
+[mfeat-factors fold 4] finished in 5.4 min; configurations without a winner: none
+[cnae-9 fold 2] final done: 145 trainings, 208 rows, 2 diverged, 181 s
+[cnae-9 fold 2] finished in 3.0 min; configurations without a winner: none
+[cnae-9 fold 4] rerun done: 84 trainings, 111 rows, 3 diverged, 98 s
+[cnae-9 fold 3] rerun done: 102 trainings, 132 rows, 4 diverged, 148 s
+[cnae-9 fold 4] final done: 154 trainings, 211 rows, 3 diverged, 151 s
+[cnae-9 fold 4] finished in 2.5 min; configurations without a winner: none
+[cnae-9 fold 3] final done: 187 trainings, 232 rows, 4 diverged, 218 s
+[cnae-9 fold 3] finished in 3.6 min; configurations without a winner: none

@@ -29,7 +29,6 @@ sulle scelte del team vale `docs/decisions.md`.
 - Leggere sempre `n_features` e `n_classes` dai dati, mai numeri fissi.
 - Logica in `src/`; script e notebook la richiamano. Niente `google.colab` in `src/` e `scripts/`.
 - Commenti nel codice in inglese; documentazione in italiano; poster in inglese.
-- Il poster lo scrivono solo gli studenti.
 - Mai token o password in file, notebook o chat.
 - Distinguere ciò che è verificato da ciò che è previsto o ipotizzato.
 - Registrare in `docs/decisions.md` ogni nuova scelta e ogni uso dell'LLM.
