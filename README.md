@@ -6,6 +6,12 @@ Authors: Cesare Anzellotti, Gabriele Stella.
 Reference paper: A. Kadra, M. Lindauer, F. Hutter, J. Grabocka, "Well-tuned Simple Nets
 Excel on Tabular Datasets", NeurIPS 34, 2021, pp. 23928-23941 (arXiv:2106.11189v2).
 
+Statistical comparisons: C. Nadeau, Y. Bengio, "Inference for the Generalization Error",
+Machine Learning 52(3), 2003, pp. 239-281.
+
+Authors' code (read for the definitions of the regularizers and for XGBoost): Auto-PyTorch,
+branch `regularization_cocktails`, https://github.com/automl/Auto-PyTorch/tree/regularization_cocktails
+
 ## 1. The project
 
 Kadra et al. show that a plain MLP with a "cocktail" of 13 regularizers, chosen per
