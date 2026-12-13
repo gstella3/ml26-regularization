@@ -133,6 +133,11 @@ Network: MLP with 6 or 2 hidden layers (linear -> [BatchNorm] -> ReLU -> [Dropou
 initialization; SGD with momentum, batch 128, 105 epochs, cosine annealing with warm
 restarts (15 + 30 + 60 epochs); class-weighted cross-entropy.
 
+Preprocessing (fitted on the training set of each fold; on training + validation for the
+final runs): median imputation and standardization of the numerical columns, one-hot
+encoding of the categorical ones (missing values as their own category), constant
+columns removed. The same for XGBoost.
+
 MLP configurations (20):
 
 | name | configuration |
