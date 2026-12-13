@@ -138,6 +138,15 @@ final runs): median imputation and standardization of the numerical columns, one
 encoding of the categorical ones (missing values as their own category), constant
 columns removed. The same for XGBoost.
 
+Regularizers, defined as in the authors' code: Dropout after the even hidden layers,
+never on the input or before the output (6 layers: after 2 and 4; 2 layers: after 1);
+Snapshot Ensembles average the softmax probabilities of the networks at the end of each
+cosine cycle (epochs 15, 45, 105); SWA averages the weights of the same three networks,
+with BatchNorm statistics recomputed on the training set; with both SE and SWA, the third
+snapshot is the SWA model; Mix-Up on every batch, with mixing weight ~ Beta(alpha, alpha);
+L2 as SGD weight decay on the Linear weights only. Class weights N / (K * n_c); no early
+stopping.
+
 MLP configurations (20):
 
 | name | configuration |
