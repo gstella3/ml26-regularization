@@ -173,6 +173,7 @@ Figures in `results/real/analysis/figures/`: `effects_matrix` and `curves_<datas
 | B1 | 100.0 / 97.7 / 97.6 | 100.0 / 94.7 / 94.9 | 84.0 / 82.9 / 82.9 | 89.3 / 86.2 / 86.7 |
 | CT | 100.0 / 98.2 / 98.4 | 99.8 / 93.6 / 94.3 | 84.0 / 83.1 / 82.9 | 90.3 / 87.0 / 87.2 |
 | XGBoost | 100.0 / 96.7 / 96.7 | 97.7 / 91.9 / 91.1 | 86.3 / 84.5 / 84.5 | 88.6 / 86.8 / 86.8 |
+| paper MLP (test) | 97.8 | 87.5 | 76.9 | 78.1 |
 | paper MLP+C (test) | 98.0 | 95.8 | 82.4 | 86.0 |
 | paper XGBoost (test) | 98.0 | 94.9 | 79.8 | 72.7 |
 
@@ -192,7 +193,8 @@ Figures in `results/real/analysis/figures/`: `effects_matrix` and `curves_<datas
   recovers almost all of the cocktail's gain (cocktail - B1: +0.06 on adult, +0.57 on
   bank-marketing, intervals that include 0).
 - BatchNorm hurts adult and bank-marketing.
-- On mfeat-factors the cocktail also beats B1: +0.74 [+0.47, +1.01].
+- On mfeat-factors the cocktail also beats B1, by a small but clear margin: +0.74
+  [+0.47, +1.01]; everywhere the cocktail is within 0.8 points of B1.
 - Removing one regularizer from the cocktail: no difference excludes 0.
 
 ### 6.3 Cocktail - XGBoost (test)
