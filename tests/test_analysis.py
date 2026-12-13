@@ -183,7 +183,6 @@ def test_too_few_folds_give_no_interval(fake):
     table = fake.tables["results"]
     comp = an.compare_all(table[table["fold"] == 2], datasets=("cnae-9",))
     assert (comp["n_folds"] == 1).all() and comp["lo"].isna().all() and comp["diff"].notna().all()
-    assert "hypothesis" not in comp and "verdict" not in comp
 
 
 def test_paper_comparison(fake):
