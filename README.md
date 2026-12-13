@@ -53,6 +53,8 @@ scripts/
   make_splits.py              creates splits/ (already done: do not run again)
   write_hyperparameters.py    rewrites hyperparameters-setting.yaml
   check_model.py              time per training on random data (estimate of the design)
+  plot_loo_forest.py          poster figure: leave-one-out forest plot (loo_forest)
+  plot_curves_grid.py         poster figure: 2x2 learning curves, weighted cross-entropy (curves_grid)
 notebooks/local_runner.ipynb  runs, curves and analysis with several processes
                               (macOS, Linux, Windows)
 splits/                       fixed assignment of the examples to the 5 parts (seed 0)
@@ -108,6 +110,13 @@ python scripts/retrain_curves.py --root results/rerun --jobs 4
 python scripts/run_analysis.py --root results/rerun
 ```
 
+The two poster figures, after the analysis:
+
+```bash
+python scripts/plot_loo_forest.py --comparisons results/real/analysis/comparisons.csv
+python scripts/plot_curves_grid.py --root results/real
+```
+
 Runs already saved are skipped: after an interruption, run the same command again.
 `--datasets` and `--folds` work the same way in the three scripts. The notebook
 `notebooks/local_runner.ipynb` runs the three steps with one process per core.
@@ -152,7 +161,9 @@ depth 3 / 6 / 10, 100 or 300 trees. Full list: `hyperparameters-setting.yaml`.
 
 Our numbers come from `results/real/analysis/` (`summary.csv`, `comparisons.csv`), the
 paper's from `src/regabl/paper.py` (its Tables 2 and 11).
-Figures: `effects_matrix` and `curves_<dataset>` in `results/real/analysis/figures/`.
+Figures in `results/real/analysis/figures/`: `effects_matrix` and `curves_<dataset>`
+(`run_analysis.py`), `loo_forest` (`plot_loo_forest.py`) and `curves_grid`
+(`plot_curves_grid.py`, from the retrained curves).
 
 ### 6.1 Balanced accuracy (%), training / validation / test, mean over the 5 folds
 
