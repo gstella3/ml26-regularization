@@ -157,8 +157,6 @@ def test_whole_script_writes_every_file(fake, tmp_path):
     compact = pd.read_csv(folder / "main_table_compact.csv", header=[0, 1], index_col=0)
     assert list(compact.index) == ["B0", "CT", "XGB"]
     assert figures.TABLE_NOTE in (folder / "main_table.md").read_text(encoding="utf-8")
-    hyp = pd.read_csv(out / "hypotheses.csv")
-    assert (hyp["outcome"] == "confirmed").all()
 
 
 def test_figures_of_part_of_the_results(fake, tmp_path):

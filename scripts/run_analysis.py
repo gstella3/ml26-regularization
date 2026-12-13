@@ -16,9 +16,9 @@ from regabl import figures, retrain
 from regabl.data import DATASETS, N_FOLDS
 
 # name of the CSV file -> table of analysis.analyze()
-CSV_TABLES = ("results", "winners", "summary", "comparisons", "hypotheses",
-              "paper_comparison", "chosen_values", "grid_boundary", "divergence",
-              "times_per_training", "times_total")
+CSV_TABLES = ("results", "winners", "summary", "comparisons", "paper_comparison",
+              "chosen_values", "grid_boundary", "divergence", "times_per_training",
+              "times_total")
 
 
 def main(argv=None):
@@ -56,8 +56,6 @@ def main(argv=None):
     for name in CSV_TABLES:
         tables[name].drop(columns="params", errors="ignore").to_csv(out / f"{name}.csv",
                                                                     index=False)
-    (out / "hypotheses.md").write_text(an.format_hypotheses(tables["hypotheses"]),
-                                      encoding="utf-8")
     if not args.no_figures:
         curves_all = Path(args.curves_all or Path(args.root) / retrain.FOLDER)
         figures.make_all(out / "figures", tables, compact_configs=args.compact_configs,

@@ -1,8 +1,7 @@
-"""Analysis of the results: checks, summaries, comparisons, hypotheses.
+"""Analysis of the results: checks, summaries, comparisons.
 
-All metrics and differences are in POINTS of balanced accuracy (percent). The rules were
-fixed before the experiments: margin of +-1 point, 95% interval of
-Nadeau and Bengio on the per-fold differences, a verdict only for H1 and H2. Winners
+All metrics and differences are in POINTS of balanced accuracy (percent). Comparisons:
+95% interval of Nadeau and Bengio on the per-fold differences. Winners
 are chosen with the rule of the runs (search.select_winner, xgb.select_winner), so the
 analysis and the final runs always agree; the test set never enters a choice.
 Values written to the outputs are in English, like the poster.
@@ -21,18 +20,14 @@ from regabl import search
 from regabl import xgb
 from regabl.data import DATASETS, N_FOLDS
 
-MARGIN = 1.0              # points: negligible / relevant threshold
 N_TEST_OVER_TRAIN = 0.25  # Nadeau-Bengio correction: test 20%, training + validation 80%
-MIN_FOLDS = 2             # with fewer paired folds there is no interval: "not evaluable"
+MIN_FOLDS = 2             # with fewer paired folds there is no interval
 BOUNDARY_MIN_VALUES = 3   # grid boundary counted only for parameters with >= 3 values
 SINGLE = tuple(exp.REGULARIZERS)
 INTEGER_PARAMS = {name for grid in (exp.GRID, xgb.GRID) for name, values in grid.items()
                   if all(isinstance(v, int) for v in values)}
 XGB = xgb.CONFIG
 CONFIGS = (*exp.CONFIGS, XGB)
-# Hypotheses (README.md, section 6.4): the three effects of H1 and the expected outcome of H2.
-H1_EFFECTS = (("mfeat-factors", "SWA"), ("cnae-9", "SWA"), ("cnae-9", "MU"))
-H2_EXPECTED = {"cnae-9": "relevant and positive"}
 
 
 # ---------------------------------------------------------------- models
@@ -92,15 +87,6 @@ def pairs():
     out.append(("loo", "CT-L2", "CT", "L2"))
     out += [("xgb", "CT", XGB, "CT vs XGB"), ("xgb", "B1", XGB, "B1 vs XGB")]
     return out
-
-
-def hypothesis_of(dataset, group, label):
-    """'H1' or 'H2' for the 4 comparisons with a verdict, '' for the exploratory ones."""
-    if group == "single" and (dataset, label) in H1_EFFECTS:
-        return "H1"
-    if group == "cocktail" and label == "CT vs B0" and dataset in H2_EXPECTED:
-        return "H2"
-    return ""
 
 
 # ---------------------------------------------------------------- checks
@@ -288,25 +274,10 @@ def nadeau_bengio(diffs, ratio=N_TEST_OVER_TRAIN):
     return mean, se, mean - half, mean + half
 
 
-def verdict(lo, hi, margin=MARGIN):
-    """negligible: interval inside +-margin; relevant: fully outside on one side.
-
-    None without an interval (fewer than MIN_FOLDS paired folds).
-    """
-    if lo is None or hi is None or math.isnan(lo) or math.isnan(hi):
-        return None
-    if lo >= -margin and hi <= margin:
-        return "negligible"
-    if lo > margin or hi < -margin:
-        return "relevant"
-    return "inconclusive"
-
-
 def compare_all(table, datasets=DATASETS):
     """Difference (a - b), standard error and 95% interval of every pair and dataset.
 
     Only paired folds are used: those where both configurations have a test value.
-    No verdict here: it is given only for H1 and H2 (hypotheses()).
     """
     out = []
     for dataset in datasets:
@@ -315,7 +286,6 @@ def compare_all(table, datasets=DATASETS):
             common = values[a].index.intersection(values[b].index)
             diffs = values[a][common] - values[b][common]
             row = {"dataset": dataset, "group": group, "a": a, "b": b, "label": label,
-                   "hypothesis": hypothesis_of(dataset, group, label),
                    "n_folds": len(common), "diff": diffs.mean() if len(common) else math.nan,
                    "se": math.nan, "lo": math.nan, "hi": math.nan}
             if len(common) >= MIN_FOLDS:
@@ -344,83 +314,6 @@ def paper_comparison(comp):
             "compatible": bool(abs(row["diff"] - effect) <= threshold) if known else None,
         })
     return pd.DataFrame(out)
-
-
-# ------------------------------------------------------------ hypotheses
-
-def _find(comp, dataset, group, label):
-    rows = comp[(comp["dataset"] == dataset) & (comp["group"] == group)
-                & (comp["label"] == label)]
-    return rows.iloc[0] if len(rows) else None
-
-
-def h1_outcome(found, paper_effect):
-    """confirmed: relevant with the paper's sign; refuted: negligible or relevant with
-    the opposite sign; otherwise inconclusive."""
-    if found is None:
-        return "not evaluable"
-    kind, positive = found
-    if kind == "relevant":
-        return "confirmed" if positive == (paper_effect > 0) else "refuted"
-    return "refuted" if kind == "negligible" else "inconclusive"
-
-
-def h2_outcome(found, expected):
-    """Expected "relevant and positive" (the only expectation of H2): confirmed if relevant
-    and positive, refuted if negligible or relevant and negative. Else inconclusive."""
-    if expected != "relevant and positive":
-        raise ValueError(f"unknown expected outcome {expected!r}")
-    if found is None:
-        return "not evaluable"
-    kind, positive = found
-    if kind == "relevant":
-        return "confirmed" if positive else "refuted"
-    return "refuted" if kind == "negligible" else "inconclusive"
-
-
-def hypotheses(comp):
-    """Outcome of each of the 4 comparisons of H1 and H2 (rules: h1_outcome, h2_outcome)."""
-    cells = [("H1", d, "single", label, f"B0+{label} - B0", paper.TABLE11_EFFECTS[d][label])
-             for d, label in H1_EFFECTS]
-    cells += [("H2", d, "cocktail", "CT vs B0", "CT - B0", paper.TABLE11_EFFECTS[d]["COCKTAIL"])
-              for d in H2_EXPECTED]
-    out = []
-    for name, dataset, group, label, comparison, effect in cells:
-        row = _find(comp, dataset, group, label)
-        item = {"hypothesis": name, "dataset": dataset, "comparison": comparison,
-                "paper": effect, "diff": math.nan, "lo": math.nan, "hi": math.nan,
-                "n_folds": 0, "verdict": None}
-        found = None
-        if row is not None:
-            item.update(diff=row["diff"], lo=row["lo"], hi=row["hi"], n_folds=row["n_folds"],
-                        verdict=verdict(row["lo"], row["hi"]))
-            if item["verdict"] is not None:
-                found = (item["verdict"], bool(row["lo"] > 0))
-        item["outcome"] = (h1_outcome(found, effect) if name == "H1"
-                           else h2_outcome(found, H2_EXPECTED[dataset]))
-        out.append(item)
-    return pd.DataFrame(out)
-
-
-def format_hypotheses(hyp):
-    """The table of hypotheses() as Markdown (English, like the poster)."""
-    def number(value, sign=True):
-        return "" if math.isnan(value) else f"{value:+.2f}" if sign else f"{value:.2f}"
-
-    lines = [f"# Hypotheses (margin ±{MARGIN:g} point, 95% interval of Nadeau and Bengio)",
-             "", "| hypothesis | dataset | comparison | paper | ours | 95% interval | folds "
-             "| verdict | outcome |", "|" + " --- |" * 9]
-    for _, r in hyp.iterrows():
-        interval = "" if math.isnan(r["lo"]) else f"[{number(r['lo'])}, {number(r['hi'])}]"
-        lines.append(f"| {r['hypothesis']} | {r['dataset']} | {r['comparison']} | "
-                     f"{number(r['paper'])} | {number(r['diff'])} | {interval} | "
-                     f"{r['n_folds']} | {'' if pd.isna(r['verdict']) else r['verdict']} | "
-                     f"{r['outcome']} |")
-    lines += ["", "H1: confirmed if relevant with the sign of the paper; refuted if negligible "
-              "or relevant with the opposite sign.",
-              "H2: confirmed if relevant and positive; refuted if negligible or relevant and "
-              "negative."]
-    return "\n".join(lines) + "\n"
 
 
 # ------------------------------------------------------ model selection
@@ -582,7 +475,6 @@ def analyze(root, datasets=DATASETS, folds=range(N_FOLDS)):
         "winners": wins,
         "summary": summarize(table, wins, datasets, folds),
         "comparisons": comp,
-        "hypotheses": hypotheses(comp),
         "paper_comparison": paper_comparison(comp),
         "chosen_values": chosen_values(wins),
         "grid_boundary": grid_boundary(wins),

@@ -40,7 +40,7 @@ src/regabl/                   all the logic
   search.py                   protocol of one fold: search, selection, final runs
   xgb.py                      XGBoost with the same protocol
   results.py                  writing and reading the runs (JSON Lines)
-  analysis.py                 checks, comparisons, intervals, hypotheses
+  analysis.py                 checks, comparisons, intervals
   figures.py                  tables and figures
   retrain.py                  curves of every configuration (by retraining the winners)
   paper.py                    numbers from the paper (Tables 2 and 11)
@@ -150,8 +150,8 @@ depth 3 / 6 / 10, 100 or 300 trees. Full list: `hyperparameters-setting.yaml`.
 
 ## 6. Results
 
-Our numbers come from `results/real/analysis/` (`summary.csv`, `comparisons.csv`,
-`hypotheses.csv`), the paper's from `src/regabl/paper.py` (its Tables 2 and 11).
+Our numbers come from `results/real/analysis/` (`summary.csv`, `comparisons.csv`), the
+paper's from `src/regabl/paper.py` (its Tables 2 and 11).
 Figures: `effects_matrix` and `curves_<dataset>` in `results/real/analysis/figures/`.
 
 ### 6.1 Balanced accuracy (%), training / validation / test, mean over the 5 folds

@@ -67,16 +67,6 @@ def test_nadeau_bengio_needs_two_folds():
         an.nadeau_bengio([1.0])
 
 
-@pytest.mark.parametrize("lo, hi, expected", [
-    (-0.8, 0.9, "negligible"), (-1.0, 1.0, "negligible"),
-    (1.2, 3.0, "relevant"), (-3.0, -1.5, "relevant"),
-    (-0.5, 1.5, "inconclusive"), (1.0, 2.0, "inconclusive"), (-2.5, 0.5, "inconclusive"),
-    (math.nan, math.nan, None)])
-def test_verdict_with_the_margin_of_one_point(lo, hi, expected):
-    assert an.MARGIN == 1.0
-    assert an.verdict(lo, hi) == expected
-
-
 def test_the_22_comparisons():
     pairs = an.pairs()
     assert len(pairs) == 22 and len(set(pairs)) == 22
@@ -85,15 +75,6 @@ def test_the_22_comparisons():
     assert ("single", "B0+L2", "B0", "WD") in pairs     # WD as the paper: decay always on
     assert ("baseline", "B1", "B0", "B1 vs B0") in pairs
     assert {p[1] for p in pairs} | {p[2] for p in pairs} == set(an.CONFIGS)
-
-
-def test_verdicts_only_for_the_four_comparisons_of_h1_and_h2(fake):
-    comp = fake.tables["comparisons"]
-    assert "verdict" not in comp
-    marked = comp[comp["hypothesis"] != ""]
-    assert sorted(zip(marked["hypothesis"], marked["dataset"], marked["label"])) == [
-        ("H1", "cnae-9", "MU"), ("H1", "cnae-9", "SWA"), ("H1", "mfeat-factors", "SWA"),
-        ("H2", "cnae-9", "CT vs B0")]
 
 
 # ----------------------------------------------------- checks and winners
@@ -198,58 +179,11 @@ def test_known_effects_are_found(fake):
     assert diff("bank-marketing", "baseline", "B1 vs B0") == pytest.approx(0)
 
 
-# ------------------------------------------------------------ hypotheses
-
-def test_hypotheses_with_the_fake_effects(fake):
-    hyp = fake.tables["hypotheses"]
-    assert list(hyp["hypothesis"]) == ["H1", "H1", "H1", "H2"]
-    assert (hyp["outcome"] == "confirmed").all()
-    assert list(hyp["verdict"]) == ["relevant"] * 4
-    assert list(hyp["comparison"]) == ["B0+SWA - B0", "B0+SWA - B0", "B0+MU - B0", "CT - B0"]
-    text = an.format_hypotheses(hyp)
-    assert text.count("| confirmed |") == 4 and "±1 point" in text
-
-
-@pytest.mark.parametrize("found, paper_effect, expected", [
-    (("relevant", False), -28.5, "confirmed"), (("relevant", True), 6.94, "confirmed"),
-    (("relevant", True), -28.5, "refuted"), (("relevant", False), 6.94, "refuted"),
-    (("negligible", False), -37.5, "refuted"), (("inconclusive", True), 6.94, "inconclusive"),
-    (None, 6.94, "not evaluable")])
-def test_h1_outcomes(found, paper_effect, expected):
-    assert an.h1_outcome(found, paper_effect) == expected
-
-
-@pytest.mark.parametrize("found, expected", [
-    (("relevant", True), "confirmed"), (("relevant", False), "refuted"),
-    (("negligible", True), "refuted"), (("inconclusive", True), "inconclusive"),
-    (None, "not evaluable")])
-def test_h2_outcomes(found, expected):
-    assert an.h2_outcome(found, an.H2_EXPECTED["cnae-9"]) == expected
-
-
-def test_hypotheses_on_built_comparisons():
-    def comp(diff, lo, hi):
-        rows = [{"dataset": d, "group": g, "a": "x", "b": "y", "label": l, "n_folds": 5,
-                 "diff": diff, "lo": lo, "hi": hi}
-                for d, g, l in (("mfeat-factors", "single", "SWA"), ("cnae-9", "single", "SWA"),
-                                ("cnae-9", "single", "MU"), ("cnae-9", "cocktail", "CT vs B0"))]
-        return pd.DataFrame(rows)
-
-    up = an.hypotheses(comp(5.0, 3.0, 7.0))["outcome"].tolist()
-    assert up == ["refuted", "refuted", "confirmed", "confirmed"]
-    flat = an.hypotheses(comp(0.1, -0.5, 0.7))["outcome"].tolist()
-    assert flat == ["refuted"] * 4
-    wide = an.hypotheses(comp(0.5, -3.0, 4.0))["outcome"].tolist()
-    assert wide == ["inconclusive"] * 4
-
-
-def test_too_few_folds_or_no_dataset_is_not_evaluable(fake):
+def test_too_few_folds_give_no_interval(fake):
     table = fake.tables["results"]
     comp = an.compare_all(table[table["fold"] == 2], datasets=("cnae-9",))
     assert (comp["n_folds"] == 1).all() and comp["lo"].isna().all() and comp["diff"].notna().all()
-    hyp = an.hypotheses(comp)
-    assert (hyp["outcome"] == "not evaluable").all()   # cnae-9: one fold; others: absent
-    assert hyp["verdict"].isna().all()
+    assert "hypothesis" not in comp and "verdict" not in comp
 
 
 def test_paper_comparison(fake):
@@ -427,7 +361,7 @@ def test_script_on_part_of_the_results(small, tmp_path, capsys):
     out = tmp_path / "analysis"
     assert run_script("--root", small, "--out", out, "--datasets", "adult",
                       "--folds", 0, 1, "--no-figures") == 0
-    for name in (*(f"{table}.csv" for table in script().CSV_TABLES), "hypotheses.md"):
+    for name in (f"{table}.csv" for table in script().CSV_TABLES):
         assert (out / name).exists(), name
     summary = pd.read_csv(out / "summary.csv")
     assert set(summary["dataset"]) == {"adult"} and (summary["n_folds_expected"] == 2).all()

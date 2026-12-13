@@ -30,7 +30,7 @@ NOISE = {("adult", frozenset({"DO"}), "last"): 3.0}  # B0+DO, B1+DO: wide interv
 
 
 def diverges(dataset, fold, regs, params, seed, final):
-    """Diverged runs on adult only (H1 and H2 are not on adult):
+    """Diverged runs on adult only:
     fold 3, BN alone: every run diverges -> B1+BN and B0+BN have no winner;
     fold 0, DO alone: every rerun with seed 101 diverges -> no winner either;
     fold 1, MU alone: final seed 2 diverges -> 4 final seeds left;

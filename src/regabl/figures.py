@@ -162,7 +162,7 @@ def plot_matrix(comp, path, n_folds, datasets=None):
     """Effect of each regularizer on B0, and of the cocktail, as a matrix (rows: B0+X and
     CT; columns: datasets), like the paper's Table 11. Each cell: our effect, its 95%
     interval and the paper's effect; color = our effect (blue better than B0, orange
-    worse). The outcomes of H1 and H2 are in hypotheses.md, not in the figure."""
+    worse)."""
     cmap = LinearSegmentedColormap.from_list("effect", [ORANGE, "white", OURS])
     norm = TwoSlopeNorm(vmin=-MATRIX_CLIP, vcenter=0, vmax=MATRIX_CLIP)
     rows = comp[comp["group"].isin(["single", "cocktail"])]
