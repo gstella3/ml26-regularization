@@ -1,0 +1,46 @@
+STATEMENT ON THE USE OF AI
+==========================
+
+Tool: Claude (Anthropic), as a coding assistant in our repository (Claude Code) and in
+chat. Authors: Cesare Anzellotti, Gabriele Stella. We reviewed what the AI produced and
+we are responsible for all the content of the project.
+
+
+What we used the AI for
+-----------------------
+
+- Writing the code: the regabl package (src/regabl), the scripts, the tests and the
+  notebook, one part at a time, after we approved the plan of each part.
+- Reviewing the code and fixing the problems we chose to fix.
+- Reading the authors' code (Auto-PyTorch) to implement SWA, Snapshot Ensembles,
+  Dropout, BatchNorm, Mix-Up and the weighted loss as in the paper.
+- Checking the numbers taken from the paper (Tables 2 and 11) against its text.
+- Reviewing our experimental design and proposing options, among which we chose (for
+  example: the rule for diverged runs, the 2-layer network, adult and bank-marketing
+  among the 40 datasets of the paper, which grid values to fix).
+- Finding a reference for the +-1 point margin (Benavoli et al., 2017).
+- Small checks at our request, outside the project: timings, trials on scikit-learn's
+  digits dataset, a comparison with scikit-learn's MLPClassifier.
+- Running at our request the retraining of the learning curves and the analysis (tables
+  and figures are produced by the code).
+- Explaining methods and results in chat (validation, intervals, learning curves).
+- Writing the README, the code comments and the hyperparameters file generator;
+  preparing the delivery (no Git, checked that it runs from the zip).
+- Checking the numbers of the poster against the results and pointing out sentences the
+  results do not support.
+- Drafting this statement, which we reviewed.
+
+
+What we did not use the AI for
+------------------------------
+
+- Choices: the research question, the hypotheses, the configurations, the validation
+  protocol, the +-1 margin, the datasets and the grid were decided by us; the AI only
+  proposed options.
+- Numbers: no result was written by the AI; every number in the tables, figures, README
+  and poster comes from the runs, through the code.
+- Experiments: the runs of the experiments were started by us, on Google Colab and on
+  our computers.
+- Poster: the layout, the choice of the figures and the texts are ours.
+- Conclusions: what to conclude from the results was decided by us.
+- Method: no AI or LLM is part of the models or of the experiments.

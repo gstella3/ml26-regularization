@@ -10,7 +10,7 @@ PATH = Path(__file__).resolve().parents[1] / "hyperparameters-setting.yaml"
 
 def main():
     text = HEADER + yaml.safe_dump(describe(), sort_keys=False, allow_unicode=True, width=100)
-    PATH.write_text(text)
+    PATH.write_text(text, encoding="utf-8")
     print(f"written {PATH}")
 
 

@@ -1,4 +1,4 @@
-"""One training run and its predictors (docs/regularizers.md, docs/model.md).
+"""One training run and its predictors.
 
 A run trains one network on `data.X_train` with one parameter combination and one
 seed, then evaluates on `data.X_train` and `data.X_eval` (validation, or test if the

@@ -1,4 +1,4 @@
-"""Create the split files missing in splits/ (then commit them).
+"""Create the split files missing in splits/ (they ship with the code).
 
 Existing split files are never changed, unless --force: the results depend on them.
 """

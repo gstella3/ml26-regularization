@@ -1,11 +1,11 @@
-"""Analysis of the results: checks, summaries, comparisons, hypotheses (docs/analysis.md).
+"""Analysis of the results: checks, summaries, comparisons, hypotheses.
 
 All metrics and differences are in POINTS of balanced accuracy (percent). The rules were
-fixed before the experiments (docs/decisions.md): margin of +-1 point, 95% interval of
+fixed before the experiments: margin of +-1 point, 95% interval of
 Nadeau and Bengio on the per-fold differences, a verdict only for H1 and H2. Winners
 are chosen with the rule of the runs (search.select_winner, xgb.select_winner), so the
 analysis and the final runs always agree; the test set never enters a choice.
-Values written to the outputs are in English, as the poster.
+Values written to the outputs are in English, like the poster.
 """
 import math
 from pathlib import Path
@@ -21,7 +21,7 @@ from regabl import search
 from regabl import xgb
 from regabl.data import DATASETS, N_FOLDS
 
-MARGIN = 1.0              # points: negligible / relevant threshold (docs/decisions.md)
+MARGIN = 1.0              # points: negligible / relevant threshold
 N_TEST_OVER_TRAIN = 0.25  # Nadeau-Bengio correction: test 20%, training + validation 80%
 MIN_FOLDS = 2             # with fewer paired folds there is no interval: "not evaluable"
 BOUNDARY_MIN_VALUES = 3   # grid boundary counted only for parameters with >= 3 values
@@ -30,7 +30,7 @@ INTEGER_PARAMS = {name for grid in (exp.GRID, xgb.GRID) for name, values in grid
                   if all(isinstance(v, int) for v in values)}
 XGB = xgb.CONFIG
 CONFIGS = (*exp.CONFIGS, XGB)
-# Hypotheses (docs/proposal.md): the three effects of H1 and the expected outcome of H2.
+# Hypotheses (README.md, section 6.4): the three effects of H1 and the expected outcome of H2.
 H1_EFFECTS = (("mfeat-factors", "SWA"), ("cnae-9", "SWA"), ("cnae-9", "MU"))
 H2_EXPECTED = {"cnae-9": "relevant and positive"}
 
@@ -45,9 +45,9 @@ def model_of(config):
     return "XGB" if is_xgb(config) else "MLP"
 
 
-def config_grid(config, dataset):
-    """Combinations searched for `config` on `dataset`, in the order of its grid."""
-    return xgb.grid() if is_xgb(config) else exp.grid(config, dataset)
+def config_grid(config):
+    """Combinations searched for `config` (the same on every dataset), in grid order."""
+    return xgb.grid() if is_xgb(config) else exp.grid(config)
 
 
 def final_seeds(config):
@@ -68,13 +68,13 @@ def training_family(config):
     return XGB if is_xgb(config) else search.training_regs(config)
 
 
-def varying_params(config, dataset):
-    """Parameters with more than one value in the grid of `config` on `dataset`.
+def varying_params(config):
+    """Parameters with more than one value in the grid of `config`.
 
     Returns {name: sorted values}.
     """
     values = {}
-    for params in config_grid(config, dataset):
+    for params in config_grid(config):
         for name, value in params.items():
             if value is not None:
                 values.setdefault(name, set()).add(value)
@@ -127,7 +127,7 @@ def fold_report(root, dataset, config, fold):
               "winner": None, "selection": [], "final": final, "rows": rows + final,
               "diverged": {phase: sum(_diverged(r) for r in rows + final if r["phase"] == phase)
                            for phase in ("search", "rerun", "final")}}
-    allowed = {search.frozen(p) for p in config_grid(config, dataset)}
+    allowed = {search.frozen(p) for p in config_grid(config)}
     if any(search.frozen(r["params"]) not in allowed for r in rows + final):
         report["problems"].append(f"{where}: runs outside the current grid (the design "
                                   "changed after these runs)")
@@ -171,15 +171,6 @@ def check_completeness(root, datasets=DATASETS, folds=range(N_FOLDS)):
     marker = Path(root) / search.ROOT_MARKER
     if marker.exists() and marker.read_text().split()[:1] == ["fake"]:
         warnings.append("fake results (pilot on random data): not results of the project")
-    by_dataset = {}
-    for row in rows:
-        by_dataset.setdefault(row["dataset"], set()).add(row["commit"])
-    commits = sorted(set().union(*by_dataset.values()))
-    if len(commits) > 1:
-        each = "; ".join(f"{d}: {', '.join(sorted(c))}" for d, c in by_dataset.items())
-        warnings.append(f"runs from {len(commits)} code versions ({each})")
-    if any(c.endswith("-dirty") for c in commits):
-        warnings.append("some runs come from uncommitted code")
     for library in ("torch", "xgboost"):
         versions = sorted({row[library] for row in rows if library in row})
         if len(versions) > 1:
@@ -375,21 +366,20 @@ def h1_outcome(found, paper_effect):
 
 
 def h2_outcome(found, expected):
-    """Expected "relevant and positive": confirmed if relevant and positive, refuted if
-    negligible or relevant and negative. Expected "negligible": confirmed if negligible,
-    refuted if relevant. Else inconclusive."""
+    """Expected "relevant and positive" (the only expectation of H2): confirmed if relevant
+    and positive, refuted if negligible or relevant and negative. Else inconclusive."""
+    if expected != "relevant and positive":
+        raise ValueError(f"unknown expected outcome {expected!r}")
     if found is None:
         return "not evaluable"
     kind, positive = found
-    if expected == "negligible":
-        return {"negligible": "confirmed", "relevant": "refuted"}.get(kind, "inconclusive")
     if kind == "relevant":
         return "confirmed" if positive else "refuted"
     return "refuted" if kind == "negligible" else "inconclusive"
 
 
 def hypotheses(comp):
-    """Outcome of each of the 4 comparisons of H1 and H2 (rules of docs/proposal.md)."""
+    """Outcome of each of the 4 comparisons of H1 and H2 (rules: h1_outcome, h2_outcome)."""
     cells = [("H1", d, "single", label, f"B0+{label} - B0", paper.TABLE11_EFFECTS[d][label])
              for d, label in H1_EFFECTS]
     cells += [("H2", d, "cocktail", "CT vs B0", "CT - B0", paper.TABLE11_EFFECTS[d]["COCKTAIL"])
@@ -413,7 +403,7 @@ def hypotheses(comp):
 
 
 def format_hypotheses(hyp):
-    """The table of hypotheses() as Markdown (English, as the poster)."""
+    """The table of hypotheses() as Markdown (English, like the poster)."""
     def number(value, sign=True):
         return "" if math.isnan(value) else f"{value:+.2f}" if sign else f"{value:.2f}"
 
@@ -424,7 +414,8 @@ def format_hypotheses(hyp):
         interval = "" if math.isnan(r["lo"]) else f"[{number(r['lo'])}, {number(r['hi'])}]"
         lines.append(f"| {r['hypothesis']} | {r['dataset']} | {r['comparison']} | "
                      f"{number(r['paper'])} | {number(r['diff'])} | {interval} | "
-                     f"{r['n_folds']} | {r['verdict'] or ''} | {r['outcome']} |")
+                     f"{r['n_folds']} | {'' if pd.isna(r['verdict']) else r['verdict']} | "
+                     f"{r['outcome']} |")
     lines += ["", "H1: confirmed if relevant with the sign of the paper; refuted if negligible "
               "or relevant with the opposite sign.",
               "H2: confirmed if relevant and positive; refuted if negligible or relevant and "
@@ -446,33 +437,19 @@ def _column(frame, name):
     return frame[name] if name in frame else pd.Series(dtype=float)
 
 
-def _scope_values(config, scope, datasets):
-    """Varying parameters of `config` in a scope: the grid of its dataset, or for 'all'
-    the union of the grids of `datasets`. Returns {name: sorted values}."""
-    found = {}
-    for dataset in datasets if scope == "all" else [scope]:
-        for name, values in varying_params(config, dataset).items():
-            found.setdefault(name, set()).update(values)
-    return {name: sorted(values) for name, values in found.items()}
-
-
 def chosen_values(wins):
-    """How often each value of the grid is chosen, per configuration and dataset.
-
-    The scope 'all' lists the values of the grids of every dataset (they can differ).
-    """
+    """How often each value of the grid is chosen, per configuration and dataset (and
+    'all', every dataset)."""
     out = []
     won = wins[wins["winner"]]
-    datasets = [d for d in DATASETS if d in set(won["dataset"])]
+    if won.empty:
+        return pd.DataFrame(out)
     for config in CONFIGS:
         rows = won[won["config"] == config]
-        scopes = [(scope, part, _scope_values(config, scope, datasets))
-                  for scope, part in _scopes(rows)]
-        names = dict.fromkeys(name for *_, values in scopes for name in values)
-        for name in names:
-            for scope, part, values in scopes:
+        for name, values in varying_params(config).items():
+            for scope, part in _scopes(rows):
                 column = _column(part, name)
-                for value in values.get(name, ()):
+                for value in values:
                     out.append({"dataset": scope, "config": config, "parameter": name,
                                 "value": value, "count": int((column == value).sum()),
                                 "n_winners": len(part)})
@@ -480,40 +457,27 @@ def chosen_values(wins):
 
 
 def grid_boundary(wins):
-    """How often the winner is at the lowest or highest value of the grid of its dataset.
+    """How often the winner is at the lowest or highest value of its grid.
 
-    Only for parameters with at least BOUNDARY_MIN_VALUES values in that grid: with two
-    values every choice is on the boundary. The scope 'all' adds up the datasets; its
-    low and high are given only if they are the same in every dataset.
+    Only for parameters with at least BOUNDARY_MIN_VALUES values in the grid: with two
+    values every choice is on the boundary. The scope 'all' adds up the datasets.
     """
     out = []
     won = wins[wins["winner"]]
     for config in CONFIGS:
         rows = won[won["config"] == config]
-        parts = [(scope, part) for scope, part in _scopes(rows) if scope != "all"]
-        grids = {scope: varying_params(config, scope) for scope, _ in parts}
-        names = dict.fromkeys(name for values in grids.values() for name in values)
-        for name in names:
-            found = []
-            for scope, part in parts:
-                values = grids[scope].get(name, [])
-                if len(values) < BOUNDARY_MIN_VALUES:
-                    continue
-                column = _column(part, name)
-                found.append({"dataset": scope, "config": config, "parameter": name,
-                              "low": values[0], "high": values[-1],
-                              "at_low": int((column == values[0]).sum()),
-                              "at_high": int((column == values[-1]).sum()),
-                              "n_winners": len(part)})
-            if not found:
+        if rows.empty:
+            continue
+        for name, values in varying_params(config).items():
+            if len(values) < BOUNDARY_MIN_VALUES:
                 continue
-            lows, highs = {r["low"] for r in found}, {r["high"] for r in found}
-            out += found + [{
-                "dataset": "all", "config": config, "parameter": name,
-                "low": lows.pop() if len(lows) == 1 else math.nan,
-                "high": highs.pop() if len(highs) == 1 else math.nan,
-                **{key: sum(r[key] for r in found) for key in ("at_low", "at_high",
-                                                                "n_winners")}}]
+            for scope, part in _scopes(rows):
+                column = _column(part, name)
+                out.append({"dataset": scope, "config": config, "parameter": name,
+                            "low": values[0], "high": values[-1],
+                            "at_low": int((column == values[0]).sum()),
+                            "at_high": int((column == values[-1]).sum()),
+                            "n_winners": len(part)})
     return pd.DataFrame(out)
 
 
@@ -565,7 +529,7 @@ def times_per_training(root, datasets=DATASETS, folds=range(N_FOLDS)):
             seed = search_seed(config)
             measured = [duration.get(_training_key(dataset, fold, "search", seed, config,
                                                    params), 0.0)
-                        for fold in folds for params in config_grid(config, dataset)]
+                        for fold in folds for params in config_grid(config)]
             measured = [s for s in measured if s > 0]
             out.append({"dataset": dataset, "config": config, "model": model_of(config),
                         "seconds_mean": float(np.mean(measured)) if measured else math.nan,

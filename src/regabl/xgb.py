@@ -1,4 +1,4 @@
-"""XGBoost with the protocol of the MLP, on the same folds (docs/search.md, section 8).
+"""XGBoost with the protocol of the MLP, on the same folds.
 
 For one (dataset, fold):
 1. search: each combination of GRID, trained on the training set (seed 100);
@@ -6,10 +6,10 @@ For one (dataset, fold):
    log-loss, then the order of the grid (the same rule as the MLP);
 3. final: the winner trained on training + validation (seed 0), tested once.
 Without row or column sampling XGBoost is deterministic: the seed and the number of
-threads do not change the result (docs/search.md, section 8). Every combination is
+threads do not change the result. Every combination is
 therefore trained once: no rerun with other seeds, one final run per fold.
 
-Rows have the format of the MLP rows (docs/results.md), with the configuration "XGB",
+Rows have the format of the MLP rows (results.py), with the configuration "XGB",
 in <root>/raw/<dataset>/XGB/fold<k>.jsonl; results.load_all reads both.
 """
 import itertools
@@ -121,7 +121,7 @@ def check_threads():
     """XGBoost runs only with PyTorch on one thread (as every run: run_experiments.py).
 
     XGBoost and PyTorch use different OpenMP libraries: on macOS the first parallel
-    PyTorch operation after an XGBoost training hangs (docs/search.md, section 8).
+    PyTorch operation after an XGBoost training hangs.
     """
     if torch.get_num_threads() != 1:
         raise RuntimeError("XGBoost runs with PyTorch on one thread: call "
@@ -142,7 +142,7 @@ def train_run(data, params, seed):
 
 
 def make_record(dataset, fold, phase, seed, params, train, val=None, test=None, *,
-                seconds, commit=None):
+                seconds):
     """Row of one XGBoost run, with the fields of results.make_record.
 
     "xgboost" (the version) takes the place of "torch".
@@ -162,7 +162,6 @@ def make_record(dataset, fold, phase, seed, params, train, val=None, test=None, 
         "val": res.check_metrics("val", val, not final),
         "test": res.check_metrics("test", test, final),
         "seconds": float(seconds),
-        "commit": res.get_commit() if commit is None else str(commit),
         "device": "cpu",
         "xgboost": xgboost.__version__,
     }
@@ -196,14 +195,13 @@ def check_saved_rows(root, dataset, fold):
                              "folder")
 
 
-def run_fold(root, dataset, fold, *, load=load_fold, train=train_run, commit=None, log=print):
+def run_fold(root, dataset, fold, *, load=load_fold, train=train_run, log=print):
     """Run (or resume) the XGBoost protocol for one fold; returns a search.FoldSummary.
 
     `load(dataset, fold, final)` gives the data (load_fold, or fake_fold for the
     pilot); `train` is train_run (replaced only in tests). The test set is loaded only
     after the winner is chosen.
     """
-    commit = res.get_commit() if commit is None else commit
     check_saved_rows(root, dataset, fold)
     path = res.result_path(root, dataset, CONFIG, fold)
     done = res.done_keys(root, dataset, CONFIG, fold)
@@ -217,7 +215,7 @@ def run_fold(root, dataset, fold, *, load=load_fold, train=train_run, commit=Non
         evaluation = {"test": run.metrics["eval"]} if phase == "final" else \
             {"val": run.metrics["eval"]}
         record = make_record(dataset, fold, phase, seed, params, run.metrics["train"],
-                             **evaluation, seconds=run.seconds, commit=commit)
+                             **evaluation, seconds=run.seconds)
         res.append_record(root, record)
         done.add(res.run_key(phase, seed, params))
         summary.saved += 1

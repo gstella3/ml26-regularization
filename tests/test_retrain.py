@@ -112,40 +112,25 @@ def test_gap():
     assert retrain._gap(0.5, None) == math.inf
 
 
-def test_runs_commit_and_training_code(tmp_path):
-    assert retrain.runs_commit(tmp_path) is None
-    (tmp_path / "DATA_KIND").write_text("real abc1234\n")
-    assert retrain.runs_commit(tmp_path) == "abc1234"
-    (tmp_path / "DATA_KIND").write_text("fake\n")
-    assert retrain.runs_commit(tmp_path) is None
-    assert retrain.changed_training_code("no-such-commit") is None
-    assert retrain.changed_training_code("HEAD", repo=tmp_path) is None  # not a repository
+def test_fold_without_runs_is_not_a_check(tmp_path):
+    check = retrain.retrain_fold(tmp_path / "none", tmp_path / "out", "cnae-9", 0,
+                                 train=fake_results.FakeMLP(), **FAKE)
+    assert check.no_winner and not check.skipped and check.trainings == 0
+    assert retrain.check_rows([check]) == []
+    assert not (tmp_path / "out").exists()
 
 
-def test_copy_curves_with_their_checks(tmp_path):
-    source, dest = tmp_path / "source", tmp_path / "dest"
-
+def test_check_file_is_merged_in_dataset_order(tmp_path):
     def check(dataset, fold):
         return {"dataset": dataset, "fold": fold, "trainings": 1, "curves": 1,
                 "max_diff_bacc": 0.0, "max_diff_loss": 0.0, "max_diff_curves": 0.0}
 
-    for dataset in ("adult", "cnae-9"):
-        path = source / retrain.FOLDER / "curves" / dataset / "B0" / "fold0.jsonl"
-        path.parent.mkdir(parents=True)
-        path.write_text(f"{dataset}\n")
-    retrain.write_checks(source / retrain.FOLDER / retrain.CHECK_FILE,
-                         [check("cnae-9", 0), check("adult", 0)])
-    retrain.copy_curves(source, dest, ["adult"])
-    curves = dest / retrain.FOLDER / "curves"
-    assert (curves / "adult" / "B0" / "fold0.jsonl").read_text() == "adult\n"
-    assert not (curves / "cnae-9").exists()
-    path = dest / retrain.FOLDER / retrain.CHECK_FILE
-    # the retraining of another dataset adds its rows, in the order of DATASETS
-    retrain.write_checks(path, [check("cnae-9", 1)])
-    retrain.copy_curves(source, dest, ["adult"])  # again: the same files
-    with open(path) as handle:
-        assert [line.split(",")[:2] for line in handle.read().split()[1:]] == [
-            ["cnae-9", "1"], ["adult", "0"]]
-    with pytest.raises(ValueError, match="no retrained curves of bank-marketing"):
-        retrain.copy_curves(source, dest, ["bank-marketing"])
-
+    path = tmp_path / retrain.CHECK_FILE
+    retrain.write_checks(path, [check("adult", 0)])
+    retrain.write_checks(path, [check("cnae-9", 1), {**check("adult", 0), "curves": 2}])
+    assert b"\r" not in path.read_bytes()  # the same file on every system
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == ",".join(retrain.CHECK_FIELDS)
+    # one row per (dataset, fold), the new one replacing the old, in the order of DATASETS
+    assert [line.split(",")[:4] for line in lines[1:]] == [
+        ["cnae-9", "1", "1", "1"], ["adult", "0", "1", "2"]]

@@ -14,7 +14,6 @@ listed in their "epoch" curve; the curves the runs saved start at epoch 1.
 """
 import csv
 import math
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,9 +31,6 @@ FOLDER = "retrained"  # default place of the retrained curves: <root>/retrained/
 CHECK_FILE = "retrain_check.csv"  # one row per (dataset, fold), in <out>
 CHECK_FIELDS = ("dataset", "fold", "trainings", "curves", "max_diff_bacc", "max_diff_loss",
                 "max_diff_curves")
-# modules whose changes since the runs' commit can change a retrained run
-TRAINING_CODE = ("__init__.py", "data.py", "experiments.py", "model.py", "results.py",
-                 "search.py", "train.py")
 
 
 @dataclass
@@ -42,6 +38,7 @@ class FoldCheck:
     dataset: str
     fold: int
     skipped: bool = False                         # every curve of the fold already there
+    no_winner: bool = False                       # no configuration has a winner (no runs)
     trainings: int = 0
     curves: int = 0                               # curve rows written
     max_diff: dict = field(default_factory=dict)  # "bacc" / "loss" -> largest |difference|
@@ -99,12 +96,16 @@ def retrain_fold(root, out, dataset, fold, *, load=load_fold, train=tr.train_run
                  initial=initial_point, device="cpu"):
     """Write <out>/curves/<dataset>/<config>/fold<fold>.jsonl for every configuration with
     a winner: one row per selection seed of the winner, as search.run_fold would have
-    saved it (same commit as the run), from epoch 0 (`initial`). A fold whose files all
-    exist is skipped; the files are written only once every run of the fold is retrained."""
+    saved it, from epoch 0 (`initial`). A fold whose files all exist is skipped, and so
+    is a fold without winners (no runs saved); the files are written only once every run
+    of the fold is retrained."""
     chosen = winners(root, dataset, fold)
     paths = {c: res.result_path(out, dataset, c, fold, kind="curves") for c in chosen}
     check = FoldCheck(dataset, fold, max_diff={"bacc": 0.0, "loss": 0.0})
-    if chosen and all(path.exists() for path in paths.values()):
+    if not chosen:
+        check.no_winner = True
+        return check
+    if all(path.exists() for path in paths.values()):
         check.skipped = True
         return check
     data = {}  # numeric transformation -> data of the fold, loaded when first needed
@@ -132,7 +133,7 @@ def retrain_fold(root, out, dataset, fold, *, load=load_fold, train=tr.train_run
                                                _gap(got[name], row[split][name]))
             record = res.make_record(dataset, config, fold, row["phase"], seed, params,
                                      metrics["train"], val=metrics["eval"],
-                                     seconds=run.seconds, device=device, commit=row["commit"])
+                                     seconds=run.seconds, device=device)
             written.append((record, history))
     check.trainings = len(cache)
     for path in paths.values():  # a fold interrupted before this point left no file
@@ -160,34 +161,13 @@ def retrain_fold(root, out, dataset, fold, *, load=load_fold, train=tr.train_run
     return check
 
 
-def changed_training_code(commit, repo=None):
-    """Files of TRAINING_CODE that differ from `commit` in the Git working copy (an
-    empty list if they are the same); None if Git or the commit is not available."""
-    repo = Path(repo) if repo else Path(__file__).resolve().parents[2]
-    paths = [f"src/regabl/{name}" for name in TRAINING_CODE]
-    try:
-        found = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", commit, "--",
-                                *paths], capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return found.stdout.split()
-
-
-def runs_commit(root):
-    """Commit of the runs in <root>, from DATA_KIND ("real <commit>"); None otherwise."""
-    marker = Path(root) / "DATA_KIND"
-    if not marker.exists():
-        return None
-    words = marker.read_text().split()
-    return words[1] if len(words) == 2 and words[0] == "real" else None
-
-
 def check_rows(checks):
-    """The FoldChecks as rows of retrain_check.csv (skipped folds left out)."""
+    """The FoldChecks as rows of retrain_check.csv (skipped folds and folds without
+    winners left out)."""
     return [{"dataset": c.dataset, "fold": c.fold, "trainings": c.trainings,
              "curves": c.curves, "max_diff_bacc": c.max_diff["bacc"],
              "max_diff_loss": c.max_diff["loss"], "max_diff_curves": c.curve_diff}
-            for c in checks if not c.skipped]
+            for c in checks if not (c.skipped or c.no_winner)]
 
 
 def write_checks(path, rows):
@@ -203,23 +183,7 @@ def write_checks(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     order = {d: i for i, d in enumerate(DATASETS)}
     with open(path, "w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=CHECK_FIELDS)
+        writer = csv.DictWriter(handle, fieldnames=CHECK_FIELDS, lineterminator="\n")
         writer.writeheader()
         for key in sorted(merged, key=lambda k: (order.get(k[0], len(order)), k[1])):
             writer.writerow(merged[key])
-
-
-def copy_curves(source, dest, datasets):
-    """Copy the retrained curves of `datasets` from <source>/retrained to <dest>/retrained,
-    with their rows of retrain_check.csv: for datasets whose runs are copied unchanged
-    (search.copy_runs), which then need no retraining. Curves already in `dest` must be
-    the same files."""
-    src, dst = Path(source) / FOLDER, Path(dest) / FOLDER
-    for dataset in datasets:
-        if not (src / "curves" / dataset).exists():
-            raise ValueError(f"{src} has no retrained curves of {dataset}")
-        search.copy_folder(src / "curves" / dataset, dst / "curves" / dataset)
-    with open(src / CHECK_FILE, newline="") as handle:
-        rows = [r for r in csv.DictReader(handle) if r["dataset"] in datasets]
-    write_checks(dst / CHECK_FILE, rows)
-

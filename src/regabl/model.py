@@ -1,4 +1,4 @@
-"""The MLP of the experiments (docs/model.md, definitions in docs/proposal.md)."""
+"""The MLP of the experiments."""
 import math
 
 import torch
@@ -44,7 +44,7 @@ def init_weights(model, generator=None):
     """He (Kaiming normal) and zero bias for the hidden layers; PyTorch default for the
     output layer, which is not followed by a ReLU.
 
-    BatchNorm keeps its own initialisation (weight 1, bias 0).
+    BatchNorm keeps its own initialization (weight 1, bias 0).
     """
     linears = [m for m in model.modules() if isinstance(m, nn.Linear)]
     with torch.no_grad():
@@ -59,8 +59,8 @@ def init_weights(model, generator=None):
 
 
 def decayed_parameters(model):
-    """Parameters penalised by L2: the weights of the Linear layers only.
+    """Parameters penalized by L2: the weights of the Linear layers only.
 
-    Biases and BatchNorm parameters are excluded (docs/regularizers.md).
+    Biases and BatchNorm parameters are excluded.
     """
     return [m.weight for m in model.modules() if isinstance(m, nn.Linear)]

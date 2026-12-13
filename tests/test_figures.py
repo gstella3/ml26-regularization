@@ -145,8 +145,7 @@ def test_whole_script_writes_every_file(fake, tmp_path):
     for name in script().CSV_TABLES:
         assert (out / f"{name}.csv").exists(), name
     folder = out / "figures"
-    # curves only of FIGURE_DATASETS; the CSV files keep every dataset
-    names = ("effects_matrix", *(f"curves_{d}" for d in figures.FIGURE_DATASETS))
+    names = ("effects_matrix", *(f"curves_{d}" for d in DATASETS))
     assert set(pd.read_csv(out / "summary.csv")["dataset"]) == set(DATASETS)
     for name in names:
         for suffix in (".png", ".pdf"):
@@ -157,7 +156,7 @@ def test_whole_script_writes_every_file(fake, tmp_path):
         *tables, *(f"{n}{s}" for n in names for s in (".png", ".pdf"))}
     compact = pd.read_csv(folder / "main_table_compact.csv", header=[0, 1], index_col=0)
     assert list(compact.index) == ["B0", "CT", "XGB"]
-    assert figures.TABLE_NOTE in (folder / "main_table.md").read_text()
+    assert figures.TABLE_NOTE in (folder / "main_table.md").read_text(encoding="utf-8")
     hyp = pd.read_csv(out / "hypotheses.csv")
     assert (hyp["outcome"] == "confirmed").all()
 
@@ -176,16 +175,16 @@ def test_figures_of_part_of_the_results(fake, tmp_path):
 
 
 def test_datasets_of_tables_and_matrix(fake, tmp_path, monkeypatch):
-    """Tables and matrix show FIGURE_DATASETS by default, the datasets asked otherwise."""
+    """Tables and matrix show the analysed datasets, in the order of the analysis."""
     headers, tables = [], []
     monkeypatch.setattr(figures, "_save", lambda fig, path: headers.append(
         [t.get_text() for ax in fig.axes for t in ax.texts if t.get_text() in DATASETS]))
-    for datasets in (None, ("cnae-9", "adult")):
+    for analysed in (fake.tables, an.analyze(fake.root, ("adult", "cnae-9"))):
         with pytest.warns(UserWarning, match="no retrained curves"):
-            figures.make_all(tmp_path, fake.tables, datasets=datasets)
+            figures.make_all(tmp_path, analysed)
         table = pd.read_csv(tmp_path / "main_table.csv", header=[0, 1], index_col=0)
         tables.append(list(table.columns.get_level_values(0).unique()))
-    assert headers == tables == [list(figures.FIGURE_DATASETS), ["cnae-9", "adult"]]
+    assert headers == tables == [list(DATASETS), ["adult", "cnae-9"]]
 
 
 def test_learning_curves_of_folds_without_a_winner(fake, tmp_path, monkeypatch):
@@ -206,9 +205,12 @@ def test_learning_curves_of_folds_without_a_winner(fake, tmp_path, monkeypatch):
 
 def test_retrain_notes(tmp_path):
     assert figures.retrain_notes(tmp_path) == {}
-    pd.DataFrame({"dataset": ["cnae-9", "cnae-9", "bank-marketing"], "fold": [0, 1, 0],
-                  "max_diff_bacc": [0.0, 0.0, 0.03]}).to_csv(tmp_path / retrain.CHECK_FILE,
-                                                             index=False)
+    pd.DataFrame({"dataset": ["cnae-9", "cnae-9", "bank-marketing", "adult"],
+                  "fold": [0, 1, 0, 0], "max_diff_bacc": [0.0, 0.0, 0.03, 0.0],
+                  "max_diff_loss": [0.0, 0.0, 0.01, 0.0],
+                  "max_diff_curves": [0.0, 0.0, 0.0, 0.002]}).to_csv(
+        tmp_path / retrain.CHECK_FILE, index=False)
     notes = figures.retrain_notes(tmp_path)
     assert "identical" in notes["cnae-9"]
-    assert "another machine" in notes["bank-marketing"] and "3.0 points" in notes["bank-marketing"]
+    assert "different machine" in notes["bank-marketing"] and "3.0 points" in notes["bank-marketing"]
+    assert "different machine" in notes["adult"]  # only the curves differ

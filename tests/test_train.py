@@ -215,18 +215,18 @@ def test_divergence_stops_the_run_and_is_saved_as_null():
     for name in tr.PREDICTORS:
         record = res.make_record("adult", "CT", 0, "search", 100, CT,
                                  run.metrics[name]["train"], val=run.metrics[name]["eval"],
-                                 seconds=run.seconds, device="cpu", commit="abc")
+                                 seconds=run.seconds, device="cpu")
         assert record["train"] == record["val"] == {"bacc": None, "loss": None}
 
 
 def test_a_run_of_the_grid_can_be_saved(tmp_path):
-    params = exp.grid("CT", "adult")[0]
+    params = exp.grid("CT")[0]
     run = tr.train_run(small(), CT_ACTIVE, params, 100, predictors=tr.PREDICTORS, curves=True)
     for config in ("CT", "CT-SE", "CT-SWA"):
         name = tr.predictor_of(exp.CONFIGS[config][0])
         record = res.make_record("adult", config, 0, "search", 100, params,
                                  run.metrics[name]["train"], val=run.metrics[name]["eval"],
-                                 seconds=run.seconds, device="cpu", commit="abc")
+                                 seconds=run.seconds, device="cpu")
         res.append_record(tmp_path, record)
         res.append_curve(tmp_path, record, run.history)
     assert len(res.load_all(tmp_path)) == 3

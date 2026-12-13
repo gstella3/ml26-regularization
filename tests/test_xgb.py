@@ -54,7 +54,7 @@ def margins(model, data):
 
 # ---------------------------------------------------------------- design
 
-def test_grid_is_the_one_of_the_proposal():
+def test_grid():
     combinations = xgb.grid()
     assert len(combinations) == 18
     assert len({search.frozen(p) for p in combinations}) == 18
@@ -239,7 +239,7 @@ def fake_loader(events):
 
 def run(root, events, **kwargs):
     kwargs.setdefault("train", FakeTrain(events))
-    return xgb.run_fold(root, "adult", 0, load=fake_loader(events), commit="abc",
+    return xgb.run_fold(root, "adult", 0, load=fake_loader(events),
                         log=lambda message: None, **kwargs)
 
 
@@ -268,7 +268,7 @@ def test_protocol_of_one_fold(tmp_path):
         sorted(search.frozen(p) for p in xgb.grid())
     assert len(final_rows) == 1 and final_rows[0]["params"] == best
     assert final_rows[0]["val"] is None and final_rows[0]["test"]["bacc"] == score(best)
-    assert all(r["config"] == "XGB" and r["commit"] == "abc" and r["device"] == "cpu"
+    assert all(r["config"] == "XGB" and "commit" not in r and r["device"] == "cpu"
                and r["xgboost"] == xgboost.__version__ and "torch" not in r for r in rows)
 
 
@@ -288,7 +288,7 @@ def test_resume_trains_nothing_and_an_interruption_loses_nothing(tmp_path):
 def test_saved_run_outside_the_grid_stops_the_fold(tmp_path):
     values = {"bacc": 0.8, "loss": 0.4}
     record = xgb.make_record("adult", 0, "search", 100, SMALL, values, values,
-                             seconds=1.0, commit="abc")
+                             seconds=1.0)
     record["params"] = {**SMALL, "max_depth": 4}  # as if the grid had changed since
     res.append_record(tmp_path, record)
     with pytest.raises(ValueError, match="design changed"):
@@ -306,8 +306,8 @@ def test_no_valid_search_run_gives_no_final_run(tmp_path):
 def test_rows_are_read_with_those_of_the_mlp(tmp_path):
     run(tmp_path, [])
     values = {"bacc": 0.8, "loss": 0.4}
-    mlp = res.make_record("adult", "B1", 0, "search", 100, exp.grid("B1", "adult")[0], values,
-                          values, seconds=1.0, device="cpu", commit="abc", torch_version="x")
+    mlp = res.make_record("adult", "B1", 0, "search", 100, exp.grid("B1")[0], values,
+                          values, seconds=1.0, device="cpu", torch_version="x")
     res.append_record(tmp_path, mlp)
     table = res.load_all(tmp_path)
     boosted = table[table["config"] == "XGB"]
@@ -324,7 +324,7 @@ def test_whole_fold_with_real_training(tmp_path, monkeypatch):
     monkeypatch.setattr(xgb, "GRID", {"learning_rate": (0.3,), "max_depth": (2, 3),
                                       "n_estimators": (10,)})
     summary = xgb.run_fold(tmp_path, "adult", 0, load=lambda d, f, final: imbalanced(final),
-                           commit="abc", log=lambda message: None)
+                           log=lambda message: None)
     assert summary.trained == 3 and summary.winners["XGB"] in xgb.grid()
     final = [r for r in saved(tmp_path) if r["phase"] == "final"]
     assert len(final) == 1 and 0 <= final[0]["test"]["bacc"] <= 1

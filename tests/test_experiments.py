@@ -1,23 +1,12 @@
-"""The design in experiments.py must match docs/proposal.md (section "Esperimenti")."""
+"""The design in experiments.py must match the one stated in README.md (section 5)."""
 import pytest
 
 from regabl import experiments as exp
 from regabl.data import DATASETS, N_FOLDS
 
-# Combinations per configuration, as in the table of the proposal (6 hidden layers; the
-# grid now also has 2 layers, docs/decisions.md 08/12: twice as many).
-PROPOSAL_GRID_SIZES = {
-    "B1": 48, "B0": 12, "B0+L2": 36,
-    "B1+DO": 96, "B1+BN": 48, "B1+SE": 48, "B1+SWA": 48, "B1+MU": 96,
-    "B0+DO": 24, "B0+BN": 12, "B0+SE": 12, "B0+SWA": 12, "B0+MU": 24,
-    "CT": 144, "CT-DO": 72, "CT-BN": 144, "CT-SE": 144, "CT-SWA": 144, "CT-MU": 72,
-    "CT-L2": 48,
-}
-
-# Combinations on every dataset (docs/decisions.md, 09/12 and 12/12), counted by hand:
-# lr 3 values, momentum 0.9 only, weight decay 4 (3 positive), units 256 only, layers 2,
-# dropout 2, mixup_alpha 2.
-FIXED_GRID_SIZES = {
+# Combinations per configuration, counted by hand: lr 3 values, momentum 0.9 only, weight
+# decay 4 (3 positive), units 256 only, layers 2, dropout 2, mixup_alpha 2.
+GRID_SIZES = {
     "B1": 24, "B0": 6, "B0+L2": 18,
     "B1+DO": 48, "B1+BN": 24, "B1+SE": 24, "B1+SWA": 24, "B1+MU": 48,
     "B0+DO": 12, "B0+BN": 6, "B0+SE": 6, "B0+SWA": 6, "B0+MU": 12,
@@ -30,80 +19,54 @@ def frozen(params):
     return tuple(sorted(params.items()))
 
 
-def total_trainings(search_key, datasets=None):
-    """Trainings of the whole design; searches with the same key are trained once.
-
-    datasets=None: GRID on 4 datasets, as in the proposal.
-    """
+def total_trainings(search_key):
+    """Trainings of the whole design (4 datasets); searches with the same key are trained
+    once."""
     after_search = (exp.RERUN_TOP * len(exp.PHASE_SEEDS["rerun"])
                     + len(exp.PHASE_SEEDS["final"]))
-    total = 0
-    for dataset in datasets or [None] * 4:
-        searches = {search_key(config, frozen(params))
-                    for config in exp.CONFIGS for params in exp.grid(config, dataset)}
-        total += (len(searches) + len(exp.CONFIGS) * after_search) * N_FOLDS
-    return total
+    searches = {search_key(config, frozen(params))
+                for config in exp.CONFIGS for params in exp.grid(config)}
+    return (len(searches) + len(exp.CONFIGS) * after_search) * N_FOLDS * len(DATASETS)
 
 
-def test_grid_sizes_match_the_proposal():
-    assert {c: len(exp.grid(c)) for c in exp.CONFIGS} == {
-        c: 2 * n for c, n in PROPOSAL_GRID_SIZES.items()}
-    for dataset in DATASETS:
-        assert {c: len(exp.grid(c, dataset)) for c in exp.CONFIGS} == FIXED_GRID_SIZES
+def test_grid_sizes():
+    assert {c: len(exp.grid(c)) for c in exp.CONFIGS} == GRID_SIZES
 
 
-def test_totals_match_the_proposal():
+def test_totals():
     reuse = lambda c, p: (exp.SEARCH_FROM.get(c, c), p)  # noqa: E731
     share = lambda c, p: (exp.CONFIGS[c][0] - exp.PREDICTOR_ONLY, p)  # noqa: E731
-    # reusing only the searches of SEARCH_FROM (B0 and B0+X from B1 and B1+X)
-    # proposal (6 layers): 28_640 and 20_960; with layers 6 or 2 twice the searches,
-    # (1152 or 768 searches x 2 + 20 x 14 after the search) x 5 folds x 4 datasets
-    assert total_trainings(reuse) == (2 * 1152 + 280) * 5 * 4 == 51_680
-    # also sharing the trainings that differ only in SE and SWA
-    assert total_trainings(share) == (2 * 768 + 280) * 5 * 4 == 36_320
-    # the grid of the datasets, momentum and units fixed (docs/decisions.md, 09/12 and
-    # 12/12): 576 or 384 searches each
-    assert total_trainings(reuse, DATASETS) == 4 * (576 + 280) * 5 == 17_120
-    assert total_trainings(share, DATASETS) == 4 * (384 + 280) * 5 == 13_280
+    # reusing only the searches of SEARCH_FROM (B0 and B0+X from B1 and B1+X):
+    # (576 searches + 20 configurations x 14 after the search) x 5 folds x 4 datasets
+    assert total_trainings(reuse) == 4 * (576 + 280) * 5 == 17_120
+    # also sharing the trainings that differ only in SE and SWA: 384 searches
+    assert total_trainings(share) == 4 * (384 + 280) * 5 == 13_280
 
 
-def test_dataset_grids():
-    assert set(exp.DATASET_GRIDS) == set(DATASETS)
-    assert exp.EXCLUDED == {}
-    assert exp.GRID["numeric"] == ("standard",)  # as in the first run
-    for dataset, grid in exp.DATASET_GRIDS.items():
-        assert set(grid) <= set(exp.PARAM_NAMES)
-        assert all(list(v) == sorted(v) for name, v in grid.items()
-                   if name not in ("numeric", "layers"))
-        # exact ties go to the first run's choice
-        assert grid.get("numeric", ("standard",))[0] == "standard"
-        assert grid.get("layers", (6,))[0] == 6
-        assert all(set(entry) <= set(exp.PARAM_NAMES)
-                   for entry in exp.EXCLUDED.get(dataset, ()))
-    for dataset in DATASETS:
-        assert exp.DATASET_GRIDS[dataset] == {"momentum": (0.9,), "units": (256,)}
-    assert exp.GRID["layers"] == (6, 2)
-    assert exp.PARAM_DEFAULTS["layers"] == 6  # rows saved before the parameter existed
+def test_grid():
+    assert exp.GRID == {
+        "lr": (0.01, 0.03, 0.1), "momentum": (0.9,), "weight_decay": (0.0, 1e-4, 1e-3, 1e-2),
+        "units": (256,), "layers": (6, 2), "numeric": ("standard",),
+        "dropout": (0.2, 0.5), "mixup_alpha": (0.2, 1.0)}
+    assert list(exp.GRID) == list(exp.PARAM_NAMES)
 
 
-@pytest.mark.parametrize("dataset", DATASETS)
 @pytest.mark.parametrize("config", exp.CONFIGS)
-def test_grid_combinations_are_valid_and_distinct(config, dataset):
-    combos = exp.grid(config, dataset)
+def test_grid_combinations_are_valid_and_distinct(config):
+    combos = exp.grid(config)
     assert len({frozen(p) for p in combos}) == len(combos)
     for params in combos:
-        exp.check_run(dataset, config, 0, "search", 100, params)
-        assert exp.fits(config, params, dataset)
-    pairs = {(p["lr"], p["momentum"]) for p in combos}
-    assert (0.1, 0.9) in pairs  # no combination excluded
+        for dataset in DATASETS:
+            exp.check_run(dataset, config, 0, "search", 100, params)
+        assert exp.fits(config, params)
 
 
 def test_grid_order_is_fixed():
     first, second, last = exp.grid("B1")[0], exp.grid("B1")[1], exp.grid("B1")[-1]
     assert (first["lr"], first["momentum"], first["weight_decay"], first["units"],
-            first["layers"]) == (0.01, 0.5, 0.0, 64, 6)
+            first["layers"]) == (0.01, 0.9, 0.0, 256, 6)
     # the last parameter with more than one value changes first
-    assert (second["units"], second["layers"]) == (64, 2)
+    assert (second["weight_decay"], second["layers"]) == (0.0, 2)
     assert (last["lr"], last["momentum"], last["weight_decay"], last["units"],
             last["layers"]) == (0.1, 0.9, 1e-2, 256, 2)
 
@@ -115,34 +78,23 @@ def test_weight_decay_rules():
     assert {p["weight_decay"] for p in exp.grid("CT-L2")} == {0.0}
 
 
-def test_values_outside_the_grid_are_rejected():
+@pytest.mark.parametrize("name, value", [
+    ("lr", 0.05), ("momentum", 0.5), ("units", 64), ("units", 128), ("dropout", 0.3),
+    ("weight_decay", 0.1), ("layers", 4), ("numeric", "quantile")])
+def test_values_outside_the_grid_are_rejected(name, value):
     params = dict(exp.grid("B1+DO")[0])
     assert exp.fits("B1+DO", params)
-    for name, value in (("lr", 0.05), ("units", 128), ("dropout", 0.3), ("weight_decay", 0.1)):
-        assert not exp.fits("B1+DO", {**params, name: value})
-        with pytest.raises(ValueError):
-            exp.check_run("cnae-9", "B1+DO", 0, "search", 100, {**params, name: value})
-
-
-def test_values_of_the_dataset_grids(monkeypatch):
-    params = dict(exp.grid("B1+DO", "cnae-9")[0])
-    fast = {**params, "lr": 0.1, "momentum": 0.9}
-    assert exp.fits("B1+DO", fast, "cnae-9") and exp.fits("B1+DO", fast)
-    for name, value in (("momentum", 0.5), ("units", 64)):  # in GRID, fixed on cnae-9
-        assert exp.fits("B1+DO", {**params, name: value})
-        assert not exp.fits("B1+DO", {**params, name: value}, "cnae-9")
-    # a combination left out of the grid of a dataset (EXCLUDED, empty at present)
-    monkeypatch.setitem(exp.EXCLUDED, "cnae-9", ({"lr": 0.1, "momentum": 0.9},))
-    assert not exp.fits("B1+DO", fast, "cnae-9") and exp.fits("B1+DO", fast, "adult")
-    with pytest.raises(ValueError, match="excluded"):
-        exp.check_run("cnae-9", "B1+DO", 0, "search", 100, fast)
+    assert params[name] != value  # the value changes, so only it can be rejected
+    assert not exp.fits("B1+DO", {**params, name: value})
+    with pytest.raises(ValueError, match="is not in the grid"):
+        exp.check_run("cnae-9", "B1+DO", 0, "search", 100, {**params, name: value})
 
 
 def test_parameter_without_grid_values_gives_a_clear_error(monkeypatch):
     monkeypatch.setitem(exp.REGULARIZERS, "CM", "cutmix_alpha")
     monkeypatch.setattr(exp, "PARAM_NAMES", exp.PARAM_NAMES + ("cutmix_alpha",))
     monkeypatch.setitem(exp.CONFIGS, "B1+CM", (frozenset(["CM"]), "any"))
-    params = {**exp.grid("B1", "cnae-9")[0], "cutmix_alpha": 1.0}
+    params = {**exp.grid("B1")[0], "cutmix_alpha": 1.0}
     with pytest.raises(ValueError, match="no values in GRID"):
         exp.check_run("cnae-9", "B1+CM", 0, "search", 100, params)
     assert not exp.fits("B1+CM", params)
@@ -153,9 +105,7 @@ def test_parameter_without_grid_values_gives_a_clear_error(monkeypatch):
 @pytest.mark.parametrize("child, parent", exp.SEARCH_FROM.items())
 def test_search_reuse_has_the_same_training_and_predictor(child, parent):
     assert exp.CONFIGS[child][0] == exp.CONFIGS[parent][0]
-    for dataset in (None, *DATASETS):
-        parent_grid = {frozen(p) for p in exp.grid(parent, dataset)}
-        assert {frozen(p) for p in exp.grid(child, dataset)} <= parent_grid
+    assert {frozen(p) for p in exp.grid(child)} <= {frozen(p) for p in exp.grid(parent)}
 
 
 def test_same_training():

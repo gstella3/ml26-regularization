@@ -1,7 +1,6 @@
 .venv/
 data/
-# everything a run or an analysis writes: an untracked file makes the code -dirty;
-# only the final results (results/real) are in Git, to share them
+# everything a run or an analysis writes, except the final results (results/real)
 results/*
 !results/real/
 .env

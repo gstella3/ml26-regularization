@@ -5,9 +5,10 @@
 Retrains the 4 selection runs (seeds 100-103) of each winner, for every (dataset, fold)
 with complete selection rows, and writes the curves to <out>/curves/ (default
 <root>/retrained), plus <out>/retrain_check.csv: for each fold, the largest difference
-between the retrained runs and the saved ones (0 on the machine of the runs). Folds
-already done are skipped. Refuses to start if the training code differs from the runs'
-commit (DATA_KIND). Test data are never loaded. Details: src/regabl/retrain.py.
+between the retrained runs and the saved ones (0 on the machine of the runs), written
+after every fold. Folds already done are skipped: after an interruption (Ctrl-C
+included), run the same command again. Test data are never loaded. Details:
+src/regabl/retrain.py.
 """
 import argparse
 import sys
@@ -16,8 +17,10 @@ from pathlib import Path
 
 from regabl import retrain  # regabl first: it loads XGBoost before PyTorch
 from regabl.data import DATASETS, N_FOLDS, load_raw
+from regabl.parallel import ignore_interrupt, stop_workers
 
 import torch  # noqa: E402,I001  (after regabl, see src/regabl/__init__.py)
+
 
 def run_task(root, out, dataset, fold, device):
     torch.set_num_threads(1)
@@ -38,34 +41,46 @@ def main(argv=None):
     args = parser.parse_args(argv)
     out = Path(args.out or Path(args.root) / retrain.FOLDER)
 
-    commit = retrain.runs_commit(args.root)
-    changed = retrain.changed_training_code(commit) if commit else None
-    if changed:
-        sys.exit(f"error: training code changed since the runs' commit {commit}: "
-                 f"{', '.join(changed)}; the retrained runs would not be the saved ones")
-    if changed is None:
-        print("WARNING: cannot compare the training code with the runs' commit "
-              "(no Git or no real DATA_KIND); the check below still compares the runs")
     for dataset in dict.fromkeys(args.datasets):  # download once, before the processes
         load_raw(dataset)
     tasks = [(d, f) for d in dict.fromkeys(args.datasets) for f in sorted(set(args.folds))]
     print(f"{len(tasks)} folds, {args.jobs} processes, curves in {out}", flush=True)
-    checks = []
-    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        futures = [pool.submit(run_task, args.root, out, d, f, args.device) for d, f in tasks]
+    check_path = out / retrain.CHECK_FILE
+    failed = []
+    pool = ProcessPoolExecutor(max_workers=args.jobs, initializer=ignore_interrupt)
+    try:
+        futures = {pool.submit(run_task, args.root, out, d, f, args.device): (d, f)
+                   for d, f in tasks}
         for future in as_completed(futures):
-            check = future.result()
-            checks.append(check)
-            if check.skipped:
-                print(f"{check.dataset} fold {check.fold}: already done", flush=True)
+            dataset, fold = futures[future]
+            try:
+                check = future.result()
+            except Exception as error:  # report and let the other folds finish
+                failed.append((dataset, fold))
+                print(f"{dataset} fold {fold}: FAILED: {error!r}", flush=True)
                 continue
-            print(f"{check.dataset} fold {check.fold}: {check.trainings} trainings, "
-                  f"{check.curves} curves; largest difference from the saved runs: "
-                  f"bacc {check.max_diff['bacc']:.2g}, loss {check.max_diff['loss']:.2g}, "
+            if check.no_winner:
+                print(f"{dataset} fold {fold}: no runs with a winner in {args.root}: nothing "
+                      "to retrain", flush=True)
+                continue
+            if check.skipped:
+                print(f"{dataset} fold {fold}: already done", flush=True)
+                continue
+            retrain.write_checks(check_path, retrain.check_rows([check]))
+            print(f"{dataset} fold {fold}: {check.trainings} trainings, {check.curves} "
+                  f"curves; largest difference from the saved runs: bacc "
+                  f"{check.max_diff['bacc']:.2g}, loss {check.max_diff['loss']:.2g}, "
                   f"B1/CT curves {check.curve_diff:.2g}", flush=True)
-    out.mkdir(parents=True, exist_ok=True)
-    retrain.write_checks(out / retrain.CHECK_FILE, retrain.check_rows(checks))
-    print(f"check written to {out / retrain.CHECK_FILE}")
+    except KeyboardInterrupt:
+        stop_workers(pool)
+        print("interrupted: run the same command again to resume", file=sys.stderr)
+        return 130
+    pool.shutdown()
+    print(f"check in {check_path}")
+    if failed:
+        print(f"failed folds: {failed}; run the same command again to resume",
+              file=sys.stderr)
+        return 1
     return 0
 
 

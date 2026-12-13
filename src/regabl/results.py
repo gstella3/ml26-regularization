@@ -18,9 +18,7 @@ Only one process at a time may write to a given file.
 import json
 import math
 import os
-import subprocess
 import warnings
-from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -31,7 +29,7 @@ SCHEMA = 1
 CURVE_KEYS = ("train_loss", "train_bacc", "val_loss", "val_bacc")  # usual curves
 CURVE_DIGITS = 4  # significant digits: curves are only plotted, files stay small
 ID_COLUMNS = ("dataset", "config", "fold", "phase", "seed")
-INFO_COLUMNS = ("seconds", "commit", "device", "torch", "xgboost")  # one of the last two
+INFO_COLUMNS = ("seconds", "device", "torch", "xgboost")  # one of the last two
 
 
 def _number(value):
@@ -61,30 +59,8 @@ def check_metrics(name, metrics, required):
     return {key: _number(value) for key, value in metrics.items()}
 
 
-@lru_cache(maxsize=None)
-def get_commit(root=None):
-    """Short hash of the code version, with '-dirty' if there are local changes.
-
-    Untracked files count as changes (files written by the runs are in .gitignore).
-    Returns 'unknown' without Git (for example in a copy of the code without .git).
-    `root`: the repository; default, the one of this package.
-    """
-    root = Path(__file__).resolve().parents[2] if root is None else Path(root)
-
-    def git(*args):
-        return subprocess.run(["git", *args], cwd=root, check=True,
-                              capture_output=True, text=True).stdout.strip()
-
-    try:
-        commit = git("rev-parse", "--short", "HEAD")
-        dirty = git("status", "--porcelain")
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return commit + "-dirty" if dirty else commit
-
-
 def make_record(dataset, config, fold, phase, seed, params, train,
-                val=None, test=None, *, seconds, device, commit=None, torch_version=None):
+                val=None, test=None, *, seconds, device, torch_version=None):
     """Build a validated record for one run. Raises ValueError if inconsistent.
 
     search / rerun: `train` and `val`. final: `train` (on train+val) and `test`.
@@ -109,7 +85,6 @@ def make_record(dataset, config, fold, phase, seed, params, train,
         "val": check_metrics("val", val, not final),
         "test": check_metrics("test", test, final),
         "seconds": float(seconds),
-        "commit": get_commit() if commit is None else str(commit),
         "device": str(device),
         "torch": str(torch_version),
     }
@@ -144,20 +119,8 @@ def _append_line(path, obj):
         os.fsync(handle.fileno())
 
 
-def _with_defaults(row):
-    """An MLP row saved before a parameter existed gets experiments.PARAM_DEFAULTS."""
-    if row.get("config") in exp.CONFIGS:
-        missing = {k: v for k, v in exp.PARAM_DEFAULTS.items() if k not in row["params"]}
-        if missing:
-            row["params"] = {**row["params"], **missing}
-    return row
-
-
 def read_records(path):
-    """Rows of a file; a later line replaces an earlier one with the same key.
-
-    Parameters missing from an MLP row get their value from experiments.PARAM_DEFAULTS.
-    """
+    """Rows of a file; a later line replaces an earlier one with the same key."""
     path = Path(path)
     if not path.exists():
         return []
@@ -167,7 +130,7 @@ def read_records(path):
             if not line.strip():
                 continue
             try:
-                row = _with_defaults(json.loads(line))
+                row = json.loads(line)
                 key = run_key(row["phase"], row["seed"], row["params"])
             except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
                 warnings.warn(f"{path}: skipping invalid line {number}")
@@ -200,7 +163,7 @@ def load_selection_rows(root, dataset, config, fold):
     parent = exp.SEARCH_FROM.get(config)
     if parent:
         for row in read_records(result_path(root, dataset, parent, fold)):
-            if row["phase"] == "search" and exp.fits(config, row["params"], dataset):
+            if row["phase"] == "search" and exp.fits(config, row["params"]):
                 rows.append({**row, "config": config})
     rows += read_records(result_path(root, dataset, config, fold))
     unique = {run_key(r["phase"], r["seed"], r["params"]): r
@@ -245,8 +208,7 @@ def append_curve(root, record, history):
         raise ValueError("curves are saved only for search and rerun")
     if not history or len({len(values) for values in history.values()}) != 1:
         raise ValueError("history needs at least one curve, all of the same length")
-    row = {k: record[k] for k in
-           ("schema", *ID_COLUMNS, "params", "commit")}
+    row = {k: record[k] for k in ("schema", *ID_COLUMNS, "params")}
     for name, values in history.items():
         if name in row:
             raise ValueError(f"reserved curve name {name!r}")

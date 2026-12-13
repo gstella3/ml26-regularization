@@ -153,7 +153,7 @@ def test_diverged_runs_and_folds_without_winner_are_counted(fake):
     for config in ("B1+BN", "B0+BN"):
         s, d = both(config)
         assert (s["n_folds"], s["folds_without_winner"]) == (4, 1)
-        assert d["diverged_search"] == len(exp.grid(config, "adult"))
+        assert d["diverged_search"] == len(exp.grid(config))
         assert d["folds_without_winner"] == 1
     # fold 0: the reruns with seed 101 of B1+DO diverge: no winner either
     s, d = both("B1+DO")
@@ -265,17 +265,18 @@ def test_paper_comparison(fake):
 
 # ------------------------------------------------------ model selection
 
-def test_grid_boundary_of_grids_that_differ(monkeypatch):
-    """Each winner is counted against the grid of its dataset; 'all' adds them up."""
-    monkeypatch.setitem(exp.DATASET_GRIDS, "adult", {"lr": (0.01, 0.03, 0.3)})
+def test_grid_boundary():
+    """Each winner is counted against the lowest and highest value of the grid; 'all' adds
+    up the datasets; parameters with fewer than 3 values are left out."""
     wins = pd.DataFrame({"dataset": ["adult", "cnae-9", "cnae-9"], "config": "B1",
-                         "winner": True, "lr": [0.3, 0.1, 0.01], "momentum": 0.9,
-                         "weight_decay": [0.0, 0.01, 0.0], "units": 256})
+                         "winner": True, "lr": [0.1, 0.1, 0.01], "momentum": 0.9,
+                         "weight_decay": [0.0, 0.01, 0.0], "units": 256, "layers": 6})
     bound = an.grid_boundary(wins)
+    assert set(bound["parameter"]) == {"lr", "weight_decay"}
     lr = get(bound, dataset="adult", config="B1", parameter="lr")
-    assert (lr["high"], lr["at_low"], lr["at_high"]) == (0.3, 0, 1)
+    assert (lr["low"], lr["high"], lr["at_low"], lr["at_high"]) == (0.01, 0.1, 0, 1)
     lr = get(bound, dataset="all", config="B1", parameter="lr")
-    assert lr["low"] == 0.01 and math.isnan(lr["high"])  # 0.3 or 0.1, by dataset
+    assert (lr["low"], lr["high"]) == (0.01, 0.1)
     assert (lr["at_low"], lr["at_high"], lr["n_winners"]) == (1, 2, 3)
     decay = get(bound, dataset="all", config="B1", parameter="weight_decay")
     assert (decay["low"], decay["high"], decay["at_low"], decay["at_high"]) == (0.0, 0.01, 2, 1)
@@ -330,7 +331,7 @@ def test_times_per_training_include_the_shared_trainings(fake):
     assert mean("CT") == mean("CT-SE") == 4.0 and mean("CT-DO") == 3.0
     assert mean("XGB") == 0.5
     assert get(times, dataset="bank-marketing", config="B0")["trainings"] == len(
-        exp.grid("B0", "bank-marketing")) * 5
+        exp.grid("B0")) * 5
 
 
 def test_total_time_counts_each_training_once(fake):
@@ -365,11 +366,11 @@ def test_a_missing_rerun_stops_the_analysis(small):
 
 
 def test_a_missing_search_run_stops_the_analysis(small):
-    first = exp.grid("B1", "adult")[0]  # weight_decay 0: also a search run of B0
+    first = exp.grid("B1")[0]  # weight_decay 0: also a search run of B0
     fr.rewrite(small, "adult", "B1", 0, lambda r: not (r["phase"] == "search"
                                                          and r["params"] == first))
     found = problems(small)
-    b1, b0 = len(exp.grid("B1", "adult")), len(exp.grid("B0", "adult"))
+    b1, b0 = len(exp.grid("B1")), len(exp.grid("B0"))
     assert f"adult/B1/fold0: 1 of {b1} search runs missing" in found
     assert f"adult/B0/fold0: 1 of {b0} search runs missing" in found
 
@@ -381,20 +382,20 @@ def test_a_missing_xgboost_run_stops_the_analysis(small):
 
 def test_final_runs_must_use_the_winner(small):
     winner = an.fold_report(small, "adult", "B1", 0)["winner"]
-    other = next(p for p in exp.grid("B1", "adult") if p != winner)
+    other = next(p for p in exp.grid("B1") if p != winner)
     res.append_record(small, res.make_record(
         "adult", "B1", 0, "final", 0, other, {"bacc": 0.9, "loss": 0.3},
-        test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu", commit="abc"))
+        test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu"))
     assert problems(small) == ["adult/B1/fold0: final runs with parameters other than "
                                "the winner's"]
 
 
 def test_final_runs_without_a_winner_are_a_problem(small):
     assert an.fold_report(small, "adult", "B1+DO", 0)["winner"] is None  # fr.diverges
-    params = exp.grid("B1+DO", "adult")[0]
+    params = exp.grid("B1+DO")[0]
     res.append_record(small, res.make_record(
         "adult", "B1+DO", 0, "final", 0, params, {"bacc": 0.9, "loss": 0.3},
-        test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu", commit="abc"))
+        test={"bacc": 0.8, "loss": 0.5}, seconds=1, device="cpu"))
     assert problems(small) == ["adult/B1+DO/fold0: final runs without a winner"]
 
 
@@ -413,12 +414,11 @@ def test_warnings_on_fake_results_and_mixed_versions(small):
     rows = res.read_records(res.result_path(small, "adult", "CT", 1))
     fr.rewrite(small, "adult", "CT", 1, lambda r: False)
     for row in rows:
-        res.append_record(small, {**row, "commit": "def-dirty", "torch": "0.0"})
+        res.append_record(small, {**row, "torch": "0.0"})
     warnings = an.check_completeness(small, ("adult",), (0, 1))["warnings"]
     assert warnings[0].startswith("fake results")
-    assert any("2 code versions" in w for w in warnings)
-    assert any("uncommitted" in w for w in warnings)
     assert any(w.startswith("runs from torch") for w in warnings)
+    assert len(warnings) == 2
 
 
 # ------------------------------------------------------------------ script

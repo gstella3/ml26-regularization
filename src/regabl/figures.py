@@ -39,9 +39,6 @@ PAPER_ROWS = {"Paper: MLP": "MLP", "Paper: XGBoost": "XGBoost",
 # regularizer on B0 (as in the paper's Table 11), cocktail, XGBoost, then the paper's rows.
 COMPACT_ROWS = ("B0", "B1", "B0+L2", "B0+DO", "B0+BN", "B0+SE", "B0+SWA", "B0+MU", "CT", "XGB",
                 *PAPER_ROWS)
-# Datasets of the tables and figures, in order (columns of the tables and of the effects
-# matrix, learning curves).
-FIGURE_DATASETS = ("mfeat-factors", "cnae-9", "adult", "bank-marketing")
 TABLE_NOTE = ("Balanced accuracy (%), mean ± sd between folds. [n/N]: only n of the N "
               "folds have a value (no winner, or every final run diverged). Paper: one "
               "split; for B0+X, the plain MLP of Table 2 plus the effect of X in Table 11.")
@@ -63,7 +60,8 @@ def _save(fig, path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path.with_suffix(".png"), dpi=200, bbox_inches="tight")
-    fig.savefig(path.with_suffix(".pdf"), bbox_inches="tight")
+    # no creation date: the same figure gives the same file
+    fig.savefig(path.with_suffix(".pdf"), bbox_inches="tight", metadata={"CreationDate": None})
     return path.with_suffix(".png")
 
 
@@ -95,19 +93,20 @@ def _cell(mean, sd, n, expected):
     return text + (f" [{n}/{expected}]" if n < expected else "")
 
 
-def main_table(summary, configs=None, compact=False):
+def main_table(summary, configs=None, compact=False, datasets=None):
     """Rows: configurations, then the paper's reference rows (PAPER_ROWS).
 
     Columns, per dataset: Train, Val, Test (mean ± sd between folds) and Paper; with
     `compact`, only Test and Paper. `configs`: the rows to keep, in order (names of
-    configurations or of PAPER_ROWS); default all.
+    configurations or of PAPER_ROWS); default all. `datasets`: the columns, in order
+    (default: those of `summary`, in the order of data.DATASETS).
     """
     names = list(dict.fromkeys(summary["config"]))
     wanted = names + list(PAPER_ROWS) if configs is None else list(configs)
     unknown = [name for name in wanted if name not in names and name not in PAPER_ROWS]
     if unknown:
         raise ValueError(f"unknown rows {unknown}: use configurations or {list(PAPER_ROWS)}")
-    datasets = _datasets(summary)
+    datasets = _datasets(summary, datasets)
     columns = [(d, c) for d in datasets
                for c in (("Test", "Paper") if compact else ("Train", "Val", "Test", "Paper"))]
     rows = []
@@ -352,44 +351,44 @@ def write_curves(curves_root, out, tables, datasets=None):
 
 def retrain_notes(curves_root):
     """dataset -> note for the curves figures, from retrain_check.csv: the retrained runs
-    either equal the saved ones or differ (runs made on another machine)."""
+    either equal the saved ones (metrics and B1/CT curves) or differ (runs made on a
+    different machine)."""
     path = Path(curves_root) / "retrain_check.csv"
     if not path.exists():
         return {}
     notes = {}
     for dataset, rows in pd.read_csv(path).groupby("dataset"):
-        largest = rows["max_diff_bacc"].max()
+        largest = rows[["max_diff_bacc", "max_diff_loss", "max_diff_curves"]].max().max()
+        bacc = rows["max_diff_bacc"].max()
         notes[dataset] = (
             "\nretrained runs identical to the saved ones" if largest == 0 else
-            "\nretrained on another machine than the runs: same protocol, not the same runs "
-            f"(validation balanced accuracy up to {100 * largest:.1f} points apart)")
+            "\nretrained on a different machine from the runs: same protocol, not the same "
+            f"runs (balanced accuracy up to {100 * bacc:.1f} points apart)")
     return notes
 
 
 # ------------------------------------------------------------------ all
 
-def make_all(out, tables, compact_configs=None, curves_all=None, datasets=None):
+def make_all(out, tables, compact_configs=None, curves_all=None):
     """Write, all in <out>, the tables of `tables` (analysis.analyze), the effects matrix
     (points gained over B0 by each regularizer and by the cocktail) and the learning curves
     of each dataset (write_curves: B0 and the two best configurations on validation, mean
     over the analysed folds).
 
-    `compact_configs`: rows of the compact table (default COMPACT_ROWS).
-    `datasets`: the datasets of every table and figure, in order (default FIGURE_DATASETS);
-    those not analysed are left out, and if none is analysed every analysed dataset.
+    `compact_configs`: rows of the compact table (default COMPACT_ROWS). The datasets of
+    the tables and figures are the analysed ones, in the order of tables["datasets"].
     `curves_all`: folder of the retrained curves (scripts/retrain_curves.py); without
     it, no learning curves. Returns the PNG paths.
     """
     compact_configs = COMPACT_ROWS if compact_configs is None else compact_configs
-    datasets = FIGURE_DATASETS if datasets is None else datasets
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     comp = tables["comparisons"]
-    shown = [d for d in datasets if d in set(tables["datasets"])] or list(tables["datasets"])
-    summary = tables["summary"][tables["summary"]["dataset"].isin(shown)]
-    for name, table in (("main_table", main_table(summary)),
+    shown = list(tables["datasets"])
+    summary = tables["summary"]
+    for name, table in (("main_table", main_table(summary, datasets=shown)),
                         ("main_table_compact", main_table(summary, compact_configs,
-                                                          compact=True))):
+                                                          compact=True, datasets=shown))):
         (out / f"{name}.md").write_text(table_markdown(table, TABLE_NOTE), encoding="utf-8")
         table.to_csv(out / f"{name}.csv")
     written = [plot_matrix(comp, out / "effects_matrix", len(tables["folds"]), shown)]

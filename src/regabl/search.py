@@ -1,4 +1,4 @@
-"""Protocol of one fold: search, rerun, selection and final runs (docs/search.md).
+"""Protocol of one fold: search, rerun, selection and final runs.
 
 For one (dataset, fold), every configuration of experiments.py:
 1. search: each combination of its grid, trained on the training set with seed 100;
@@ -8,9 +8,6 @@ For one (dataset, fold), every configuration of experiments.py:
 The test set is loaded only after every choice of the fold is made. Runs already
 saved are skipped, so an interrupted fold resumes where it stopped.
 """
-import filecmp
-import json
-import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,7 +17,7 @@ from regabl import results as res
 from regabl import train as tr
 from regabl.data import load_fold
 
-CURVE_CONFIGS = ("B1", "CT")  # per-epoch curves are saved only for these (poster)
+CURVE_CONFIGS = ("B1", "CT")  # per-epoch curves saved by the runs (retrain.py: the others)
 (SEARCH_SEED,) = exp.PHASE_SEEDS["search"]
 ROOT_MARKER = "DATA_KIND"
 BACC_DIGITS = 10  # equal balanced accuracies may differ in the last float digits
@@ -42,10 +39,8 @@ def family_predictors(regs):
     return tuple(sorted(names, key=tr.PREDICTORS.index))
 
 
-def search_plan(configs, dataset=None):
+def search_plan(configs):
     """Search trainings for `configs`, each once: [(regs, params, configurations served)].
-
-    The grids are those of `dataset` (experiments.grid).
 
     Configurations in SEARCH_FROM have no search of their own: they use the runs of
     their parent, which is therefore searched even if it is not in `configs`.
@@ -55,7 +50,7 @@ def search_plan(configs, dataset=None):
     for config in exp.CONFIGS:  # fixed order
         if config in owners:
             regs = training_regs(config)
-            for params in exp.grid(config, dataset):
+            for params in exp.grid(config):
                 plan.setdefault((regs, frozen(params)), (params, []))[1].append(config)
     return [(regs, params, served) for (regs, _), (params, served) in plan.items()]
 
@@ -66,17 +61,9 @@ def is_valid(row):
     return val is not None and val["bacc"] is not None and val["loss"] is not None
 
 
-def _dataset_of(rows):
-    """The dataset of `rows`, which all belong to one (None if they do not say)."""
-    found = {r.get("dataset") for r in rows}
-    if len(found) > 1:
-        raise ValueError(f"rows of more than one dataset: {sorted(map(str, found))}")
-    return next(iter(found), None)
-
-
-def _grid_position(config, dataset):
-    """Rank in the grid of `config` on `dataset`, used to break exact ties."""
-    position = {frozen(p): i for i, p in enumerate(exp.grid(config, dataset))}
+def _grid_position(config):
+    """Rank in the grid of `config`, used to break exact ties."""
+    position = {frozen(p): i for i, p in enumerate(exp.grid(config))}
 
     def rank(params):
         if frozen(params) not in position:
@@ -102,7 +89,7 @@ def top_combinations(rows, config, k=None):
     the grid. Diverged runs are never taken, so fewer than k may be returned.
     """
     k = exp.RERUN_TOP if k is None else k
-    rank = _grid_position(config, _dataset_of(rows))
+    rank = _grid_position(config)
     search = [r for r in rows if r["phase"] == "search" and is_valid(r)]
     search.sort(key=lambda r: order_key(r["val"]["bacc"], r["val"]["loss"], rank(r["params"])))
     return [r["params"] for r in search[:k]]
@@ -113,10 +100,10 @@ def select_winner(rows, config):
 
     Ties: lower mean validation loss, then grid order. A combination with a diverged
     run among its 4 seeds is never chosen. Returns None if no combination is valid, or
-    if each of the top combinations has a diverged run (docs/search.md);
+    if each of the top combinations has a diverged run;
     raises ValueError if a rerun is missing.
     """
-    rank = _grid_position(config, _dataset_of(rows))
+    rank = _grid_position(config)
     seeds = exp.PHASE_SEEDS["search"] + exp.PHASE_SEEDS["rerun"]
     by_run = {(r["seed"], frozen(r["params"])): r for r in rows
               if r["phase"] in ("search", "rerun")}
@@ -144,7 +131,7 @@ def check_saved_rows(root, dataset, fold):
     for config in exp.CONFIGS:
         path = res.result_path(root, dataset, config, fold)
         for row in res.read_records(path):
-            if not exp.fits(config, row["params"], dataset):
+            if not exp.fits(config, row["params"]):
                 raise ValueError(f"{path}: run with {row['params']}, not in the current grid "
                                  f"of {config}: the design changed after these runs, use a "
                                  "new results folder")
@@ -159,14 +146,13 @@ class FoldSummary:
 
 
 def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.train_run,
-             device="cpu", commit=None, log=print):
+             device="cpu", log=print):
     """Run (or resume) the whole protocol for one fold; returns a FoldSummary.
 
     `load(dataset, fold, final, numeric)` gives the data (load_fold, or fake_fold for
     the pilot); `train` is train.train_run (replaced only in tests).
     """
     configs = list(exp.CONFIGS) if configs is None else [c for c in exp.CONFIGS if c in configs]
-    commit = res.get_commit() if commit is None else commit
     check_saved_rows(root, dataset, fold)
     done = {c: res.done_keys(root, dataset, c, fold) for c in exp.CONFIGS}
     summary, cache, uncounted = FoldSummary(), {}, set()
@@ -204,7 +190,7 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
         metrics = run.metrics[tr.predictor_of(exp.CONFIGS[config][0])]
         evaluation = {"test": metrics["eval"]} if phase == "final" else {"val": metrics["eval"]}
         record = res.make_record(dataset, config, fold, phase, seed, params, metrics["train"],
-                                 **evaluation, seconds=seconds, device=device, commit=commit)
+                                 **evaluation, seconds=seconds, device=device)
         # the curve before the row: the row marks the run as done
         if phase != "final" and config in CURVE_CONFIGS:
             res.append_curve(root, record, run.history)
@@ -218,7 +204,7 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
             f"{summary.diverged} diverged, {time.perf_counter() - start:.0f} s")
 
     # 1. search (seed 100), one training for all the configurations that share it
-    for regs, params, served in search_plan(configs, dataset):
+    for regs, params, served in search_plan(configs):
         todo = [c for c in served if needed(c, "search", SEARCH_SEED, params)]
         if todo:
             trained = fit(regs, params, SEARCH_SEED, final=False)
@@ -260,125 +246,16 @@ def run_fold(root, dataset, fold, *, configs=None, load=load_fold, train=tr.trai
     return summary
 
 
-def check_commit(commit, fake, no_git=False):
-    """Real experiments run only from committed code (docs/search.md).
-
-    `no_git` is for a copy of the code without Git (the zip of the submission): the
-    version cannot be checked and the rows get the commit 'unknown'.
-    """
-    if no_git and commit != "unknown":
-        raise ValueError(f"--no-git is only for a copy without Git; this one is at {commit}")
-    if fake:
-        return
-    if commit.endswith("-dirty"):
-        raise ValueError(f"code version {commit!r}: commit the changes and remove (or add to "
-                         "Git) the untracked files before running the experiments; only the "
-                         "pilot, --fake, may run on uncommitted code")
-    if commit == "unknown" and not no_git:
-        raise ValueError("code version unknown: no Git here; in a copy of the code without "
-                         "Git (the zip of the submission) add --no-git")
-
-
-def claim_root(root, kind, commit=None):
-    """Mark `root` as holding "real" or "fake" results; refuse to mix the two.
-
-    A folder of real results also keeps the commit of its first run and refuses any
-    other: resuming with another version of the code would mix two experiments.
-    """
+def claim_root(root, kind):
+    """Mark `root` as holding "real" or "fake" (pilot, random data) results; refuse to
+    mix the two in one folder."""
     if kind not in ("real", "fake"):
         raise ValueError(f"kind must be 'real' or 'fake', got {kind!r}")
-    if kind == "real" and not commit:
-        raise ValueError("real results need the commit of the code")
-    expected = f"real {commit}" if kind == "real" else "fake"
     marker = Path(root) / ROOT_MARKER
     if marker.exists():
-        found = marker.read_text().strip()
-        if found == expected:
-            return
-        found_kind, _, found_commit = found.partition(" ")
-        if found_kind != kind:
-            raise ValueError(f"{root} holds {found_kind} results: use another folder for "
-                             f"{kind} ones")
-        raise ValueError(f"{root} holds results of commit {found_commit or '?'}, not {commit}: "
-                         f"resume with that commit (git checkout {found_commit}) or use "
-                         "another folder")
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(expected + "\n")
-
-
-def _files(folder):
-    return sorted(p.relative_to(folder) for p in Path(folder).rglob("*") if p.is_file())
-
-
-def copy_runs(source, dest, datasets):
-    """Copy the rows and curves of `datasets` from the real results in `source` to `dest`.
-
-    For a folder in which only the other datasets are run again (docs/decisions.md,
-    08/12): the copied rows keep the commit of the code that wrote them. A dataset
-    already in `dest` is left as it is if its files are the same, otherwise refused.
-    """
-    _check_source(source, datasets)
-    for dataset in datasets:
-        for kind in ("raw", "curves"):
-            src = Path(source) / kind / dataset
-            if src.exists():
-                copy_folder(src, Path(dest) / kind / dataset)
-
-
-def copy_folder(src, dst):
-    """Copy folder `src` to `dst`; if `dst` exists, check that it has the same files."""
-    if Path(dst).exists():
-        same = _files(src) == _files(dst) and all(
-            filecmp.cmp(Path(src) / name, Path(dst) / name, shallow=False)
-            for name in _files(src))
-        if not same:
-            raise ValueError(f"{dst} differs from {src}: not overwritten")
+        found = (marker.read_text().split() or ["unknown"])[0]
+        if found != kind:
+            raise ValueError(f"{root} holds {found} results: use another folder for {kind} ones")
         return
-    shutil.copytree(src, dst)
-
-
-def _check_source(source, datasets):
-    marker = Path(source) / ROOT_MARKER
-    if not marker.exists() or marker.read_text().split()[:1] != ["real"]:
-        raise ValueError(f"{source} does not hold real results")
-    for dataset in datasets:
-        if not (Path(source) / "raw" / dataset).exists():
-            raise ValueError(f"{source} has no runs of {dataset}")
-
-
-def _in_current_grid(row, dataset):
-    """True for an MLP search or rerun row whose parameters are in the current grid."""
-    params = {**exp.PARAM_DEFAULTS, **row["params"]}
-    return row["phase"] in ("search", "rerun") and exp.fits(row["config"], params, dataset)
-
-
-def copy_selection_runs(source, dest, datasets):
-    """Copy to `dest` the MLP search and rerun rows of `datasets` in `source` that are in
-    the current grid of their configuration, with their curves, and every XGBoost row.
-
-    For a grid made smaller after the runs (docs/decisions.md, 12/12): the rows kept are
-    the runs the smaller grid makes, and keep the commit of the code that wrote them. The
-    final runs are not copied, because the winner can change: run_fold makes them again
-    (training is deterministic, so an unchanged winner gets the same rows). The copied
-    lines go first, unchanged; a file of `dest` that does not start with them is refused,
-    so copying again after a run (which only appends lines) does nothing.
-    """
-    _check_source(source, datasets)
-    for dataset in datasets:
-        for kind in ("raw", "curves"):
-            folder = Path(source) / kind / dataset
-            if not folder.exists():
-                continue
-            for name in _files(folder):
-                lines = (folder / name).read_text(encoding="utf-8").splitlines(keepends=True)
-                if name.parts[0] != "XGB":
-                    lines = [line for line in lines
-                             if _in_current_grid(json.loads(line), dataset)]
-                text, target = "".join(lines), Path(dest) / kind / dataset / name
-                if target.exists():
-                    if not target.read_text(encoding="utf-8").startswith(text):
-                        raise ValueError(f"{target} does not start with the rows of "
-                                         f"{folder / name} in the current grid: not overwritten")
-                elif text:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text(text, encoding="utf-8")
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(kind + "\n")

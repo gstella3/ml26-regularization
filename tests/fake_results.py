@@ -130,10 +130,10 @@ def build(root, datasets=DATASETS, folds=range(N_FOLDS), diverge=diverges):
     mlp, boost, winners = FakeMLP(diverge), FakeXGB(), {}
     for dataset in datasets:
         for fold in folds:
-            found = search.run_fold(root, dataset, fold, load=loader, train=mlp, commit="abc",
+            found = search.run_fold(root, dataset, fold, load=loader, train=mlp,
                                     log=lambda message: None).winners
             found.update(xgb.run_fold(root, dataset, fold, load=loader, train=boost,
-                                      commit="abc", log=lambda message: None).winners)
+                                      log=lambda message: None).winners)
             winners[(dataset, fold)] = found
     return types.SimpleNamespace(mlp=mlp, xgb=boost, winners=winners)
 

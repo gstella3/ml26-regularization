@@ -1,5 +1,4 @@
 """Protocol of one fold (search.py). Most tests replace the training with FakeTrain."""
-import json
 import math
 import types
 import zlib
@@ -15,14 +14,7 @@ from regabl import train as tr
 from regabl.data import fake_fold
 
 ALL = list(exp.CONFIGS)
-DATASET = "mfeat-factors"  # searched here with GRID: its own grid is left out (fixture)
-
-
-@pytest.fixture(autouse=True)
-def dataset_with_grid(monkeypatch):
-    """The protocol tests count the searches of GRID, as in the proposal; every dataset now
-    has its own grid (DATASET_GRIDS), so DATASET gets GRID here."""
-    monkeypatch.delitem(exp.DATASET_GRIDS, DATASET)
+DATASET = "mfeat-factors"
 
 
 def score(params, seed, predictor):
@@ -61,7 +53,7 @@ def fake_loader(events):
 
 def run(tmp_path, events, **kwargs):
     kwargs.setdefault("train", FakeTrain(events))
-    return search.run_fold(tmp_path, DATASET, 0, load=fake_loader(events), commit="abc",
+    return search.run_fold(tmp_path, DATASET, 0, load=fake_loader(events),
                            log=lambda message: None, **kwargs)
 
 
@@ -71,7 +63,7 @@ def rows(root, config, phase=None):
 
 
 def comparable(root):
-    """All rows (without time and commit) and curves, for comparisons between runs."""
+    """All rows (without time) and curves, for comparisons between runs."""
     found = [repr((r["config"], r["phase"], r["seed"], search.frozen(r["params"]),
                    r["train"], r["val"], r["test"]))
              for config in ALL for r in rows(root, config)]
@@ -85,7 +77,7 @@ def comparable(root):
 
 def test_search_plan_matches_the_design():
     plan = search.search_plan(ALL)
-    assert len(plan) == 2 * 768  # searches per fold in the proposal, x 2 (layers 6 or 2)
+    assert len(plan) == 384  # searches per fold (tests/test_experiments.py)
     assert len({(regs, search.frozen(p)) for regs, p, _ in plan}) == len(plan)
     served = {c for _, _, configs in plan for c in configs}
     assert served == set(ALL) - set(exp.SEARCH_FROM)
@@ -98,7 +90,7 @@ def test_search_plan_matches_the_design():
 
 def test_search_plan_includes_the_parent_of_a_reusing_configuration():
     plan = search.search_plan(["B0"])
-    assert len(plan) == 96 and all(configs == ["B1"] for _, _, configs in plan)
+    assert len(plan) == 24 and all(configs == ["B1"] for _, _, configs in plan)
 
 
 def test_family_predictors():
@@ -223,9 +215,9 @@ def test_whole_fold(tmp_path):
     events = []
     summary = run(tmp_path, events)
     trainings = [e for e in events if e[0] == "train"]
-    # at most the count of the design: 2 x 768 searches (layers 6 or 2) + 280 after them
-    assert summary.trained == len(trainings) <= 2 * 768 + 280
-    assert sum(1 for e in trainings if e[2] == 100) == 2 * 768
+    # at most the count of the design: 384 searches + 280 after them
+    assert summary.trained == len(trainings) <= 384 + 280
+    assert sum(1 for e in trainings if e[2] == 100) == 384
     for config in ALL:
         searched = 0 if config in exp.SEARCH_FROM else len(exp.grid(config))
         assert len(rows(tmp_path, config, "search")) == searched
@@ -310,14 +302,14 @@ def test_resume_after_a_change_of_the_design_stops(tmp_path, monkeypatch):
 
 def test_diverged_runs_are_saved_and_never_chosen(tmp_path):
     def diverge(params, seed):
-        return params["lr"] == 0.1 or (params["momentum"] == 0.9 and seed == 102)
+        return params["lr"] == 0.1 or (params["layers"] == 2 and seed == 102)
 
     summary = run(tmp_path, [], train=FakeTrain([], diverge=diverge))
     assert summary.diverged > 0
     chosen = [params for params in summary.winners.values() if params is not None]
     assert chosen  # a configuration whose 3 best all diverge has no winner
     for params in chosen:
-        assert params["lr"] != 0.1 and params["momentum"] != 0.9
+        assert params["lr"] != 0.1 and params["layers"] != 2
     nulls = [r for r in rows(tmp_path, "B1", "search") if r["params"]["lr"] == 0.1]
     assert nulls and all(r["val"] == {"bacc": None, "loss": None} for r in nulls)
 
@@ -330,136 +322,27 @@ def test_no_valid_combination_gives_no_final_runs(tmp_path):
     assert ("load", True) not in events
 
 
-def test_a_dataset_with_its_own_grid(tmp_path, monkeypatch):
-    """The search runs are the grid of the dataset (DATASET_GRIDS, EXCLUDED)."""
-    monkeypatch.setitem(exp.DATASET_GRIDS, "cnae-9", {
-        "momentum": (0.9,), "units": (256,), "dropout": (0.1, 0.2, 0.5),
-        "numeric": ("standard", "quantile")})
-    monkeypatch.setitem(exp.EXCLUDED, "cnae-9", ({"lr": 0.1, "layers": 2},))
-    events = []
-    summary = search.run_fold(tmp_path, "cnae-9", 0, load=fake_loader(events),
-                              train=FakeTrain(events), commit="abc", log=lambda message: None)
-    plan = search.search_plan(ALL, "cnae-9")
-    assert sum(1 for e in events if e[0] == "train" and e[2] == 100) == len(plan)
-    for config in ALL:
-        found = res.read_records(res.result_path(tmp_path, "cnae-9", config, 0))
-        searched = [r["params"] for r in found if r["phase"] == "search"]
-        expected = [] if config in exp.SEARCH_FROM else exp.grid(config, "cnae-9")
-        assert sorted(map(search.frozen, searched)) == sorted(map(search.frozen, expected))
-        assert all((r["params"]["lr"], r["params"]["layers"]) != (0.1, 2) for r in found)
-        assert exp.fits(config, summary.winners[config], "cnae-9")
-    assert {p["dropout"] for p in exp.grid("CT", "cnae-9")} == {0.1, 0.2, 0.5}
-    assert {p["numeric"] for p in exp.grid("CT", "cnae-9")} == {"standard", "quantile"}
-
-
 def test_only_some_configurations(tmp_path):
     summary = run(tmp_path, [], configs=["B0"])
     assert list(summary.winners) == ["B0"]
-    assert len(rows(tmp_path, "B1", "search")) == 96  # the parent's search is done
+    assert len(rows(tmp_path, "B1", "search")) == 24  # the parent's search is done
     assert not rows(tmp_path, "B1", "final") and len(rows(tmp_path, "B0", "final")) == 5
 
 
 # ---------------------------------------------------------------- guards
 
-def test_real_experiments_need_committed_code():
-    search.check_commit("abc1234", fake=False)
-    search.check_commit("abc1234-dirty", fake=True)
-    search.check_commit("unknown", fake=False, no_git=True)  # copy without Git (zip)
-    for commit in ("abc1234-dirty", "unknown"):
-        with pytest.raises(ValueError):
-            search.check_commit(commit, fake=False)
-    with pytest.raises(ValueError, match="only for a copy without Git"):
-        search.check_commit("abc1234-dirty", fake=False, no_git=True)
-
-
-def test_untracked_files_make_the_code_dirty(tmp_path):
-    import subprocess
-    repo, copy = tmp_path / "repo", tmp_path / "copy"
-    repo.mkdir(), copy.mkdir()
-
-    def git(*args):
-        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
-
-    commit = res.get_commit.__wrapped__  # without the cache
-    git("init", "-q")
-    (repo / "a.py").write_text("x = 1\n")
-    git("add", "a.py")
-    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a")
-    clean = commit(repo)
-    assert clean != "unknown" and not clean.endswith("-dirty")
-    (repo / "b.py").write_text("y = 2\n")  # never added to Git
-    assert commit(repo) == clean + "-dirty"
-    assert commit(copy) == "unknown"  # a copy without Git
-
-
 def test_real_and_fake_results_never_share_a_folder(tmp_path):
     search.claim_root(tmp_path / "a", "fake")
-    search.claim_root(tmp_path / "a", "fake", "abc-dirty")
-    with pytest.raises(ValueError):
-        search.claim_root(tmp_path / "a", "real", "abc")
-    search.claim_root(tmp_path / "b", "real", "abc")
-    with pytest.raises(ValueError):
+    search.claim_root(tmp_path / "a", "fake")  # resume
+    assert (tmp_path / "a" / search.ROOT_MARKER).read_text() == "fake\n"
+    with pytest.raises(ValueError, match="holds fake results"):
+        search.claim_root(tmp_path / "a", "real")
+    search.claim_root(tmp_path / "b", "real")
+    search.claim_root(tmp_path / "b", "real")  # resume
+    with pytest.raises(ValueError, match="holds real results"):
         search.claim_root(tmp_path / "b", "fake")
-    with pytest.raises(ValueError):
-        search.claim_root(tmp_path / "c", "real")  # real results need a commit
-
-
-def test_copy_runs_of_some_datasets(tmp_path):
-    source, dest = tmp_path / "source", tmp_path / "dest"
-    for kind in ("raw", "curves"):
-        (source / kind / "cnae-9" / "B1").mkdir(parents=True)
-        (source / kind / "cnae-9" / "B1" / "fold0.jsonl").write_text(f"{kind}\n")
-    with pytest.raises(ValueError, match="real results"):
-        search.copy_runs(source, dest, ["cnae-9"])
-    search.claim_root(source, "real", "aaa1111")
-    search.copy_runs(source, dest, ["cnae-9"])
-    copied = dest / "curves" / "cnae-9" / "B1" / "fold0.jsonl"
-    assert copied.read_text() == "curves\n" and not (dest / search.ROOT_MARKER).exists()
-    search.copy_runs(source, dest, ["cnae-9"])  # again: the same files, nothing to do
-    copied.write_text("changed\n")
-    with pytest.raises(ValueError, match="not overwritten"):
-        search.copy_runs(source, dest, ["cnae-9"])
-    with pytest.raises(ValueError, match="no runs of mfeat-factors"):
-        search.copy_runs(source, dest, ["mfeat-factors"])
-
-
-def test_copy_selection_runs_keeps_the_current_grid(tmp_path):
-    source, dest = tmp_path / "source", tmp_path / "dest"
-    search.claim_root(source, "real", "aaa1111")
-    inside = dict(exp.grid("B1", "cnae-9")[0])
-    outside = {**inside, "units": 64}  # in GRID, not in the grid of cnae-9
-
-    def line(phase, seed, params):
-        return json.dumps({"config": "B1", "phase": phase, "seed": seed, "params": params}) + "\n"
-
-    lines = [line("search", 100, inside), line("search", 100, outside),
-             line("rerun", 101, inside), line("final", 0, inside)]
-    for kind in ("raw", "curves"):
-        path = source / kind / "cnae-9" / "B1" / "fold0.jsonl"
-        path.parent.mkdir(parents=True)
-        path.write_text("".join(lines))
-    (source / "raw" / "cnae-9" / "XGB").mkdir()
-    (source / "raw" / "cnae-9" / "XGB" / "fold0.jsonl").write_text("xgb\n")
-    search.copy_selection_runs(source, dest, ["cnae-9"])
-    copied = dest / "raw" / "cnae-9" / "B1" / "fold0.jsonl"
-    # search and rerun rows in the grid, unchanged; no final rows; XGBoost as it is
-    assert copied.read_text() == (dest / "curves" / "cnae-9" / "B1" / "fold0.jsonl").read_text() \
-        == lines[0] + lines[2]
-    assert (dest / "raw" / "cnae-9" / "XGB" / "fold0.jsonl").read_text() == "xgb\n"
-    with open(copied, "a") as handle:  # a run appends its rows: copying again does nothing
-        handle.write(lines[3])
-    search.copy_selection_runs(source, dest, ["cnae-9"])
-    assert copied.read_text() == lines[0] + lines[2] + lines[3]
-    copied.write_text(lines[2])
-    with pytest.raises(ValueError, match="not overwritten"):
-        search.copy_selection_runs(source, dest, ["cnae-9"])
-
-
-def test_real_results_folder_keeps_one_commit(tmp_path):
-    search.claim_root(tmp_path, "real", "aaa1111")
-    search.claim_root(tmp_path, "real", "aaa1111")  # resume with the same code
-    with pytest.raises(ValueError, match="git checkout aaa1111"):
-        search.claim_root(tmp_path, "real", "bbb2222")
+    with pytest.raises(ValueError, match="kind must be"):
+        search.claim_root(tmp_path / "c", "other")
 
 
 # ---------------------------------------------------------------- real training, tiny design
@@ -476,7 +359,7 @@ def test_real_training_on_a_tiny_design(tmp_path, monkeypatch):
         return replace(data, X_train=data.X_train[:n], y_train=data.y_train[:n])
 
     summary = search.run_fold(tmp_path, DATASET, 0, configs=["B1", "CT"], load=load,
-                              commit="abc", log=lambda message: None)
+                              log=lambda message: None)
     assert summary.trained == 3 + 9 + 10  # searches, reruns (2 + 1 combinations), finals
     for config in ("B1", "CT"):
         assert len(rows(tmp_path, config, "final")) == 5

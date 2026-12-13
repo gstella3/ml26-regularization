@@ -13,12 +13,12 @@ def record(config="B1", phase="search", seed=100, **params):
     values = {**PARAMS, **params}
     kwargs = {"test": METRICS} if phase == "final" else {"val": METRICS}
     return res.make_record("adult", config, 0, phase, seed, values, METRICS,
-                           seconds=1.5, device="cpu", commit="abc", **kwargs)
+                           seconds=1.5, device="cpu", **kwargs)
 
 
 def test_roundtrip_and_done_keys(tmp_path):
     first = record()
-    assert first["torch"] == torch.__version__
+    assert first["torch"] == torch.__version__ and "commit" not in first
     path = res.append_record(tmp_path, first)
     assert path == tmp_path / "raw" / "adult" / "B1" / "fold0.jsonl"
     assert res.read_records(path) == [first]
@@ -85,20 +85,10 @@ def test_design_can_change_without_touching_results(tmp_path, monkeypatch):
     assert set(res.load_all(tmp_path)["config"]) == {"B1", "B1+CM"}
 
 
-def test_rows_saved_before_a_parameter_existed(tmp_path):
-    old = record()
-    old["params"] = {k: v for k, v in old["params"].items() if k != "numeric"}  # first run
-    path = res.append_record(tmp_path, old)
-    (row,) = res.read_records(path)
-    assert row["params"]["numeric"] == "standard" == exp.PARAM_DEFAULTS["numeric"]
-    assert res.done_keys(tmp_path, "adult", "B1", 0) == {res.run_key("search", 100, PARAMS)}
-    assert exp.fits("B1", row["params"])  # in GRID once numeric has its default
-
-
 def test_extra_metrics_are_kept(tmp_path):
     extra = {**METRICS, "accuracy": 0.9}
     row = res.make_record("adult", "B1", 0, "search", 100, PARAMS, extra,
-                          val=extra, seconds=1, device="cpu", commit="abc")
+                          val=extra, seconds=1, device="cpu")
     res.append_record(tmp_path, row)
     assert res.load_all(tmp_path).loc[0, "val_accuracy"] == 0.9
 
@@ -120,18 +110,18 @@ def test_percent_rejected_and_nan_loss_stored_as_none():
                         seconds=1, device="cpu")
     diverged = res.make_record("adult", "B1", 0, "search", 100, PARAMS,
                                {"bacc": 0.5, "loss": float("nan")}, val=METRICS,
-                               seconds=1, device="cpu", commit="abc")
+                               seconds=1, device="cpu")
     assert diverged["train"]["loss"] is None
     stopped = res.make_record("adult", "B1", 0, "search", 100, PARAMS,
                               {"bacc": float("nan"), "loss": float("nan")},
                               val={"bacc": float("nan"), "loss": float("nan")},
-                              seconds=1, device="cpu", commit="abc")
+                              seconds=1, device="cpu")
     assert stopped["train"] == stopped["val"] == {"bacc": None, "loss": None}
     for bad in (float("nan"), float("inf")):  # bacc not finite but loss finite: a bug
         with pytest.raises(ValueError):
             res.make_record("adult", "B1", 0, "search", 100, PARAMS,
                             {"bacc": bad, "loss": 0.4}, val=METRICS,
-                            seconds=1, device="cpu", commit="abc")
+                            seconds=1, device="cpu")
 
 
 def test_b0_reuses_search_runs_of_b1(tmp_path):

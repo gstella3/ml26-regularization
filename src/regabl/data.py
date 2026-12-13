@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import torch
 from sklearn.model_selection import StratifiedKFold
-from sklearn.preprocessing import OneHotEncoder, QuantileTransformer
+from sklearn.preprocessing import OneHotEncoder
 
 # OpenML task ids, from Table 9 of Kadra et al. (2021).
 TASK_IDS = {
@@ -32,13 +32,13 @@ EXPECTED_SHAPES = {
 
 N_FOLDS = 5
 SPLIT_SEED = 0  # fixed: it is NOT the training seed
-# Saved split assignments (committed to Git). Assumes `pip install -e .`.
+# Saved split assignments, shipped with the code. Assumes `pip install -e .`.
 SPLITS_DIR = Path(__file__).resolve().parents[2] / "splits"
 MISSING_CATEGORY = "!missing!"  # same placeholder as the authors' setup
-# Transformations of the numerical columns, after the median imputation (docs/data.md):
-# "standard" (mean 0, standard deviation 1) or "quantile" (quantiles of a normal
-# distribution). Both are fitted on the training set only.
-NUMERIC = ("standard", "quantile")
+# Transformation of the numerical columns, after the median imputation and fitted on the
+# training set only: "standard" (mean 0, standard deviation 1). The runs store it in
+# their parameters ("numeric").
+NUMERIC = ("standard",)
 
 
 @dataclass
@@ -107,8 +107,8 @@ def load_splits(dataset, y, directory=None):
     path = Path(directory or SPLITS_DIR) / f"{dataset}.csv"
     if not path.exists():
         raise FileNotFoundError(
-            f"{path} not found: run `python scripts/make_splits.py` once, "
-            "or `git pull` if the split files are already committed"
+            f"{path} not found: the split files ship in splits/; if one is missing, "
+            "run `python scripts/make_splits.py` once"
         )
     table = pd.read_csv(path)
     if len(table) != len(y) or not np.array_equal(table["label"].to_numpy(), y):
@@ -132,7 +132,7 @@ def preprocess(X_fit, X_eval, categorical, numeric="standard"):
     """Fit the preprocessing on X_fit only, then apply it to both sets.
 
     Numerical columns: median imputation, then `numeric` (one of NUMERIC):
-    standardization, or a quantile transformation to a normal distribution.
+    standardization.
     Categorical columns: "!missing!" category + one-hot, values stay 0/1.
     Columns that are constant in X_fit are removed.
     Returns two float32 arrays with the same columns.
@@ -153,16 +153,9 @@ def preprocess(X_fit, X_eval, categorical, numeric="standard"):
         # Drop constant columns, then transform with X_fit statistics.
         keep = fit_num.max(axis=0) != fit_num.min(axis=0)
         fit_num, eval_num = fit_num[:, keep], eval_num[:, keep]
-        if numeric == "standard":
-            mean, std = fit_num.mean(axis=0), fit_num.std(axis=0)
-            fit_blocks.append((fit_num - mean) / std)
-            eval_blocks.append((eval_num - mean) / std)
-        else:  # every example of X_fit is used: no subsampling, no randomness
-            n = len(fit_num)
-            quantile = QuantileTransformer(n_quantiles=min(1000, n), subsample=None,
-                                           output_distribution="normal")
-            fit_blocks.append(quantile.fit_transform(fit_num))
-            eval_blocks.append(quantile.transform(eval_num))
+        mean, std = fit_num.mean(axis=0), fit_num.std(axis=0)
+        fit_blocks.append((fit_num - mean) / std)
+        eval_blocks.append((eval_num - mean) / std)
 
     if categorical:
         def as_strings(frame):
@@ -218,7 +211,7 @@ def make_fold(X, y, categorical, fold, final=False, parts=None, numeric="standar
 
 @lru_cache(maxsize=None)
 def _cached_fold(dataset, fold, final, numeric):
-    """Preprocess a fold once per process (at most 4 x 5 x 2 x 2 entries)."""
+    """Preprocess a fold once per process (at most 4 x 5 x 2 entries)."""
     X, y, categorical = load_raw(dataset)
     return make_fold(X, y, categorical, fold, final, parts=load_splits(dataset, y),
                      numeric=numeric)
