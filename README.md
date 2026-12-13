@@ -241,6 +241,8 @@ Figures in `results/real/analysis/figures/`: `effects_matrix` and `curves_<datas
 - SGD with momentum and L2 instead of AdamW (L2 on the weights only);
 - network with 6 or 2 layers of 256 units instead of 9 of 512;
 - 6 regularizers out of 13;
+- leave-one-out from the cocktail (CT-X), not in the paper (it only adds single
+  regularizers to the plain MLP, Table 11);
 - 5 folds x 5 seeds with paired intervals instead of a single 60/20/20 split;
 - XGBoost re-run with our protocol and with class weights; in the authors' code XGBoost
   is trained without class weights (read, not tested), which may explain their weak
