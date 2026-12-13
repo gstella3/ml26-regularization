@@ -1,0 +1,3 @@
+# Left out of the zip that GitHub builds (Download ZIP)
+.gitattributes export-ignore
+.gitignore export-ignore
