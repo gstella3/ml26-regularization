@@ -5,7 +5,8 @@ One file per (dataset, config, fold), one line per run:
     <root>/curves/<dataset>/<config>/fold<k>.jsonl   learning curves
 
 Which datasets, configurations, seeds and parameters exist is defined in
-experiments.py; this module only handles files and metrics.
+experiments.py; this module only handles files and metrics. The XGBoost rows
+(configuration "XGB") have the same format and are built by xgb.py.
 
 Public interface:
     make_record(), append_record(), done_keys(), run_key()      training code
@@ -17,9 +18,7 @@ Only one process at a time may write to a given file.
 import json
 import math
 import os
-import subprocess
 import warnings
-from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -28,8 +27,9 @@ from regabl import experiments as exp
 
 SCHEMA = 1
 CURVE_KEYS = ("train_loss", "train_bacc", "val_loss", "val_bacc")  # usual curves
+CURVE_DIGITS = 4  # significant digits: curves are only plotted, files stay small
 ID_COLUMNS = ("dataset", "config", "fold", "phase", "seed")
-INFO_COLUMNS = ("seconds", "commit", "device")
+INFO_COLUMNS = ("seconds", "device", "torch", "xgboost")  # one of the last two
 
 
 def _number(value):
@@ -38,48 +38,39 @@ def _number(value):
     return value if math.isfinite(value) else None
 
 
-def _plain(value):
+def plain(value):
     """Turn NumPy or torch scalars into Python values."""
     return value.item() if hasattr(value, "item") else value
 
 
-def _check_metrics(name, metrics, required):
+def check_metrics(name, metrics, required):
     if not required:
         if metrics is not None:
             raise ValueError(f"{name} metrics must be None in this phase")
         return None
     if metrics is None or not {"bacc", "loss"} <= set(metrics):
         raise ValueError(f"{name} metrics must contain 'bacc' and 'loss'")
-    if not 0.0 <= float(metrics["bacc"]) <= 1.0:
+    bacc = _number(metrics["bacc"])
+    if bacc is None and _number(metrics["loss"]) is not None:
+        raise ValueError(f"{name} bacc is not finite: allowed only for a diverged run "
+                         "(non-finite loss)")
+    if bacc is not None and not 0.0 <= bacc <= 1.0:
         raise ValueError(f"{name} bacc must be a fraction in [0, 1]")
     return {key: _number(value) for key, value in metrics.items()}
 
 
-@lru_cache(maxsize=None)
-def get_commit():
-    """Short hash of the code version, with '-dirty' if there are local changes."""
-    root = Path(__file__).resolve().parents[2]
-
-    def git(*args):
-        return subprocess.run(["git", *args], cwd=root, check=True,
-                              capture_output=True, text=True).stdout.strip()
-
-    try:
-        commit = git("rev-parse", "--short", "HEAD")
-        dirty = git("status", "--porcelain", "--untracked-files=no")
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return commit + "-dirty" if dirty else commit
-
-
 def make_record(dataset, config, fold, phase, seed, params, train,
-                val=None, test=None, *, seconds, device, commit=None):
+                val=None, test=None, *, seconds, device, torch_version=None):
     """Build a validated record for one run. Raises ValueError if inconsistent.
 
     search / rerun: `train` and `val`. final: `train` (on train+val) and `test`.
     Each is a dict with at least "bacc" (fraction) and "loss".
+    `torch_version` defaults to the installed PyTorch.
     """
-    params = {name: _plain(value) for name, value in params.items()}
+    if torch_version is None:
+        import torch  # only for its version
+        torch_version = torch.__version__
+    params = {name: plain(value) for name, value in params.items()}
     exp.check_run(dataset, config, fold, phase, seed, params)
     final = phase == "final"
     return {
@@ -90,12 +81,12 @@ def make_record(dataset, config, fold, phase, seed, params, train,
         "phase": phase,
         "seed": int(seed),
         "params": params,
-        "train": _check_metrics("train", train, True),
-        "val": _check_metrics("val", val, not final),
-        "test": _check_metrics("test", test, final),
+        "train": check_metrics("train", train, True),
+        "val": check_metrics("val", val, not final),
+        "test": check_metrics("test", test, final),
         "seconds": float(seconds),
-        "commit": get_commit() if commit is None else str(commit),
         "device": str(device),
+        "torch": str(torch_version),
     }
 
 
@@ -165,13 +156,14 @@ def load_selection_rows(root, dataset, config, fold):
     """search and rerun records of one configuration, for model selection.
 
     Configurations listed in experiments.SEARCH_FROM also get the search runs of
-    their parent that have weight_decay = 0. Test results are never returned.
+    their parent whose parameters belong to their own grid. Test results are never
+    returned.
     """
     rows = []
     parent = exp.SEARCH_FROM.get(config)
     if parent:
         for row in read_records(result_path(root, dataset, parent, fold)):
-            if row["phase"] == "search" and row["params"]["weight_decay"] == 0:
+            if row["phase"] == "search" and exp.fits(config, row["params"]):
                 rows.append({**row, "config": config})
     rows += read_records(result_path(root, dataset, config, fold))
     unique = {run_key(r["phase"], r["seed"], r["params"]): r
@@ -180,14 +172,16 @@ def load_selection_rows(root, dataset, config, fold):
 
 
 def load_all(root):
-    """All records under <root>/raw as a flat table (one row per run).
+    """All records under <root>/raw as a flat table (one row per run), MLP and XGB.
 
-    Parameter and metric columns are those found in the files.
+    Parameter and metric columns are those found in the files: a parameter of one
+    model is empty (NaN) in the rows of the other.
     """
     flat = []
     for path in sorted(Path(root).glob("raw/*/*/fold*.jsonl")):
         for row in read_records(path):
-            item = {name: row[name] for name in ID_COLUMNS + INFO_COLUMNS}
+            item = {name: row[name] for name in ID_COLUMNS}
+            item.update({name: row.get(name) for name in INFO_COLUMNS})  # MLP or XGB row
             item.update(row["params"])
             for split in ("train", "val", "test"):
                 for metric, value in (row[split] or {}).items():
@@ -207,18 +201,19 @@ def append_curve(root, record, history):
     """Save the per-epoch values of a search or rerun run.
 
     `history` maps a name (usually those in CURVE_KEYS) to a list of values;
-    all lists must have the same length.
+    all lists must have the same length. Values keep CURVE_DIGITS significant digits,
+    so that small losses are not rounded to zero.
     """
     if record["phase"] == "final":
         raise ValueError("curves are saved only for search and rerun")
     if not history or len({len(values) for values in history.values()}) != 1:
         raise ValueError("history needs at least one curve, all of the same length")
-    row = {k: record[k] for k in
-           ("schema", *ID_COLUMNS, "params", "commit")}
+    row = {k: record[k] for k in ("schema", *ID_COLUMNS, "params")}
     for name, values in history.items():
         if name in row:
             raise ValueError(f"reserved curve name {name!r}")
-        row[name] = [_number(v) for v in values]
+        numbers = (_number(v) for v in values)
+        row[name] = [None if v is None else float(f"{v:.{CURVE_DIGITS}g}") for v in numbers]
     path = result_path(root, row["dataset"], row["config"], row["fold"], kind="curves")
     _append_line(path, row)
     return path

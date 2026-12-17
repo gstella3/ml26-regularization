@@ -55,13 +55,22 @@ def test_numerical_standardized_and_onehot_binary():
     assert set(np.unique(train[:, 1:])) == {0.0, 1.0}
 
 
-def test_evaluation_data_does_not_influence_training_data():
+def test_unknown_numeric_transformation_is_rejected():
+    X, y, categorical = toy_data()
+    assert data.NUMERIC == ("standard",)
+    for numeric in ("quantile", "log"):
+        with pytest.raises(ValueError, match="numeric"):
+            data.make_fold(X, y, categorical, 0, numeric=numeric)
+
+
+@pytest.mark.parametrize("numeric", data.NUMERIC)
+def test_evaluation_data_does_not_influence_training_data(numeric):
     X, y, categorical = toy_data()
     _, val, test = data.split_indices(data.assign_parts(y), 0)
     changed = X.copy()
     changed.iloc[np.concatenate([val, test]), 0] = 1e6
-    before = data.make_fold(X, y, categorical, 0)
-    after = data.make_fold(changed, y, categorical, 0)
+    before = data.make_fold(X, y, categorical, 0, numeric=numeric)
+    after = data.make_fold(changed, y, categorical, 0, numeric=numeric)
     assert np.array_equal(before.X_train.numpy(), after.X_train.numpy())
 
 
@@ -115,10 +124,10 @@ def test_load_fold_is_cached_and_returns_copies(monkeypatch):
     monkeypatch.setattr(data, "load_splits", lambda dataset, labels: data.assign_parts(labels))
     data._cached_fold.cache_clear()
     try:
-        first = data.load_fold("credit-g", 0)
+        first = data.load_fold("cnae-9", 0)
         original = first.X_train.numpy().copy()
         first.X_train[0, 0] = 123.0  # in-place change by a careless caller
-        second = data.load_fold("credit-g", 0)
+        second = data.load_fold("cnae-9", 0)
         assert len(calls) == 1
         assert np.array_equal(second.X_train.numpy(), original)
     finally:

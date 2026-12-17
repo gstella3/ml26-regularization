@@ -1,4 +1,7 @@
-"""Create the split files in splits/ (run once, then commit them)."""
+"""Create the split files missing in splits/ (they ship with the code).
+
+Existing split files are never changed, unless --force: the results depend on them.
+"""
 import argparse
 import json
 
@@ -14,20 +17,26 @@ def main():
                         help="overwrite existing splits (invalidates previous results)")
     args = parser.parse_args()
 
-    existing = [d for d in data.DATASETS if (data.SPLITS_DIR / f"{d}.csv").exists()]
-    if existing and not args.force:
-        print(f"split files already present for {existing}: nothing done")
+    todo = [d for d in data.DATASETS
+            if args.force or not (data.SPLITS_DIR / f"{d}.csv").exists()]
+    if not todo:
+        print("split files already present for every dataset: nothing done")
         return
 
-    for dataset in data.DATASETS:
+    for dataset in todo:
         _, y, _ = data.load_raw(dataset)
         parts = data.assign_parts(y)
         path = data.save_splits(dataset, y, parts)
         print(f"{path}: part sizes {np.bincount(parts).tolist()}")
 
-    info = {"split_seed": data.SPLIT_SEED, "scikit-learn": sklearn.__version__,
-            "numpy": np.__version__}
-    (data.SPLITS_DIR / "info.json").write_text(json.dumps(info, indent=2) + "\n")
+    versions = {"scikit-learn": sklearn.__version__, "numpy": np.__version__}
+    info_path = data.SPLITS_DIR / "info.json"
+    if args.force or not info_path.exists():
+        info = {"split_seed": data.SPLIT_SEED, **versions}
+    else:  # keep the versions of the first files; record those of the files added later
+        info = json.loads(info_path.read_text())
+        info.setdefault("added", {}).update({dataset: versions for dataset in todo})
+    info_path.write_text(json.dumps(info, indent=2) + "\n")
 
 
 if __name__ == "__main__":

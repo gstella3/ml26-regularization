@@ -1,5 +1,15 @@
 {
   "split_seed": 0,
   "scikit-learn": "1.9.1",
-  "numpy": "2.5.4"
+  "numpy": "2.5.4",
+  "added": {
+    "adult": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.5"
+    },
+    "bank-marketing": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.5"
+    }
+  }
 }

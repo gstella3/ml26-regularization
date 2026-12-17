@@ -1,0 +1,277 @@
+# Hyperparameters of the experiments, with the ranges explored.
+# Generated from the code by scripts/write_hyperparameters.py: do not edit by hand.
+# Design and motivations: README.md.
+preprocessing:
+  fitted_on: training set of the fold (training + validation for the final runs)
+  numerical_columns: 'median imputation, then grid: numeric'
+  numeric:
+    standard: standardization (mean 0, standard deviation 1)
+  categorical_columns: missing values as a category, then one-hot (0/1)
+  constant_columns: removed
+network:
+  type: MLP
+  hidden_layers: 'grid: layers'
+  units_per_hidden_layer: 'grid: units'
+  hidden_layer: Linear -> [BatchNorm] -> ReLU -> [Dropout]
+  dropout_after_hidden_layers:
+    2:
+    - 1
+    6:
+    - 2
+    - 4
+  output: Linear, softmax in the loss
+  initialization: He (Kaiming normal) and zero bias on the hidden layers; PyTorch default on the output
+    layer
+training:
+  optimizer: SGD with momentum (no Nesterov)
+  learning_rate: 'grid: lr'
+  momentum: 'grid: momentum'
+  l2: 'grid: weight_decay; coupled weight decay of SGD on the Linear weights only'
+  epochs: 105
+  early_stopping: false
+  batch_size: 128
+  last_smaller_batch: kept
+  learning_rate_schedule:
+    name: cosine annealing with warm restarts
+    T_0: 15
+    T_mult: 2
+    eta_min: 0.0
+    step: end of every epoch
+  loss: cross-entropy with class weights N / (K * n_c), divided by the sum of the weights of the batch
+regularizers:
+  L2: weight_decay > 0
+  DO: Dropout with rate dropout
+  BN: BatchNorm1d in every hidden layer
+  MU: Mix-Up on every batch, gamma ~ Beta(mixup_alpha, mixup_alpha)
+  SE: 'snapshot ensemble: mean of the softmax probabilities of the networks at epochs [15, 45, 105]'
+  SWA: average of the weights at epochs [15, 45, 105]; with BN, BatchNorm statistics recomputed on the
+    training set (train mode, Dropout on, no Mix-Up)
+  SE+SWA: mean of the softmax probabilities of the snapshots at epochs [15, 45] and of the SWA model
+grid:
+  lr:
+  - 0.01
+  - 0.03
+  - 0.1
+  momentum:
+  - 0.9
+  weight_decay:
+  - 0.0
+  - 0.0001
+  - 0.001
+  - 0.01
+  units:
+  - 256
+  layers:
+  - 6
+  - 2
+  numeric:
+  - standard
+  dropout:
+  - 0.2
+  - 0.5
+  mixup_alpha:
+  - 0.2
+  - 1.0
+grid_datasets: the same grid on every dataset
+configurations:
+  B0:
+    regularizers: []
+    weight_decay: zero
+    combinations: 6
+    search_runs_from: B1
+  B0+L2:
+    regularizers: []
+    weight_decay: positive
+    combinations: 18
+    search_runs_from: B1
+  B1:
+    regularizers: []
+    weight_decay: any
+    combinations: 24
+  B1+DO:
+    regularizers:
+    - DO
+    weight_decay: any
+    combinations: 48
+  B1+BN:
+    regularizers:
+    - BN
+    weight_decay: any
+    combinations: 24
+  B1+SE:
+    regularizers:
+    - SE
+    weight_decay: any
+    combinations: 24
+  B1+SWA:
+    regularizers:
+    - SWA
+    weight_decay: any
+    combinations: 24
+  B1+MU:
+    regularizers:
+    - MU
+    weight_decay: any
+    combinations: 48
+  B0+DO:
+    regularizers:
+    - DO
+    weight_decay: zero
+    combinations: 12
+    search_runs_from: B1+DO
+  B0+BN:
+    regularizers:
+    - BN
+    weight_decay: zero
+    combinations: 6
+    search_runs_from: B1+BN
+  B0+SE:
+    regularizers:
+    - SE
+    weight_decay: zero
+    combinations: 6
+    search_runs_from: B1+SE
+  B0+SWA:
+    regularizers:
+    - SWA
+    weight_decay: zero
+    combinations: 6
+    search_runs_from: B1+SWA
+  B0+MU:
+    regularizers:
+    - MU
+    weight_decay: zero
+    combinations: 12
+    search_runs_from: B1+MU
+  CT:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 72
+  CT-DO:
+    regularizers:
+    - BN
+    - MU
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 36
+  CT-BN:
+    regularizers:
+    - DO
+    - MU
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 72
+  CT-SE:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SWA
+    weight_decay: positive
+    combinations: 72
+  CT-SWA:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SE
+    weight_decay: positive
+    combinations: 72
+  CT-MU:
+    regularizers:
+    - BN
+    - DO
+    - SE
+    - SWA
+    weight_decay: positive
+    combinations: 36
+  CT-L2:
+    regularizers:
+    - BN
+    - DO
+    - MU
+    - SE
+    - SWA
+    weight_decay: zero
+    combinations: 24
+model_selection:
+  split: 5 stratified parts (seed 0); in fold i the test is part i, the validation part (i + 1) mod 5,
+    the training the other 3
+  metric: validation balanced accuracy
+  search_seeds:
+  - 100
+  rerun_top: 3
+  rerun_seeds:
+  - 101
+  - 102
+  - 103
+  winner: best mean over the search and rerun seeds
+  ties:
+  - balanced accuracy compared to 10 decimal places
+  - lower mean validation weighted cross-entropy
+  - order of the grid
+  diverged_runs: never chosen, nor a combination with a diverged seed; no winner if no combination is
+    left
+model_assessment:
+  training_set: training + validation
+  seeds:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  evaluated_on: test part, once
+xgboost:
+  model: XGBClassifier (version in requirements.txt), same folds and preprocessing as the MLP
+  grid:
+    learning_rate:
+    - 0.03
+    - 0.1
+    - 0.3
+    max_depth:
+    - 3
+    - 6
+    - 10
+    n_estimators:
+    - 100
+    - 300
+  combinations: 18
+  fixed:
+    tree_method: hist
+    n_jobs: 1
+    subsample: 1.0
+    colsample_bytree: 1.0
+    colsample_bylevel: 1.0
+    colsample_bynode: 1.0
+    reg_lambda: 1.0
+    reg_alpha: 0.0
+    min_child_weight: 1.0
+    gamma: 0.0
+    max_bin: 256
+    max_delta_step: 0.0
+    random_state: seed of the run
+    early_stopping: false
+  other_parameters: XGBoost defaults (version in requirements.txt)
+  objective: binary:logistic with 2 classes, multi:softprob otherwise
+  sample_weight: class weights N / (K * n_c) of the training set
+  numeric: standard on every dataset
+  model_selection:
+    search_seed: 100
+    rerun: 'none: without sampling the result does not depend on the seed'
+    metric: validation balanced accuracy
+    ties:
+    - balanced accuracy compared to 10 decimal places
+    - lower validation weighted log-loss
+    - order of the grid
+  model_assessment:
+    training_set: training + validation
+    seeds:
+    - 0
+    evaluated_on: test part, once

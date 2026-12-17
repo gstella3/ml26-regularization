@@ -15,26 +15,30 @@ from sklearn.preprocessing import OneHotEncoder
 
 # OpenML task ids, from Table 9 of Kadra et al. (2021).
 TASK_IDS = {
-    "credit-g": 233088,
-    "phoneme": 233103,
     "mfeat-factors": 233093,
     "cnae-9": 233108,
+    "adult": 233099,
+    "bank-marketing": 233110,
 }
 DATASETS = tuple(TASK_IDS)
 
 # Expected (instances, input features, classes), checked after download.
 EXPECTED_SHAPES = {
-    "credit-g": (1000, 20, 2),
-    "phoneme": (5404, 5, 2),
     "mfeat-factors": (2000, 216, 10),
     "cnae-9": (1080, 856, 9),
+    "adult": (48842, 14, 2),
+    "bank-marketing": (45211, 16, 2),
 }
 
 N_FOLDS = 5
 SPLIT_SEED = 0  # fixed: it is NOT the training seed
-# Saved split assignments (committed to Git). Assumes `pip install -e .`.
+# Saved split assignments, shipped with the code. Assumes `pip install -e .`.
 SPLITS_DIR = Path(__file__).resolve().parents[2] / "splits"
 MISSING_CATEGORY = "!missing!"  # same placeholder as the authors' setup
+# Transformation of the numerical columns, after the median imputation and fitted on the
+# training set only: "standard" (mean 0, standard deviation 1). The runs store it in
+# their parameters ("numeric").
+NUMERIC = ("standard",)
 
 
 @dataclass
@@ -103,8 +107,8 @@ def load_splits(dataset, y, directory=None):
     path = Path(directory or SPLITS_DIR) / f"{dataset}.csv"
     if not path.exists():
         raise FileNotFoundError(
-            f"{path} not found: run `python scripts/make_splits.py` once, "
-            "or `git pull` if the split files are already committed"
+            f"{path} not found: the split files ship in splits/; if one is missing, "
+            "run `python scripts/make_splits.py` once"
         )
     table = pd.read_csv(path)
     if len(table) != len(y) or not np.array_equal(table["label"].to_numpy(), y):
@@ -124,14 +128,17 @@ def split_indices(parts, fold):
     return train, np.flatnonzero(parts == val_part), np.flatnonzero(parts == fold)
 
 
-def preprocess(X_fit, X_eval, categorical):
+def preprocess(X_fit, X_eval, categorical, numeric="standard"):
     """Fit the preprocessing on X_fit only, then apply it to both sets.
 
-    Numerical columns: median imputation, then standardization.
+    Numerical columns: median imputation, then `numeric` (one of NUMERIC):
+    standardization.
     Categorical columns: "!missing!" category + one-hot, values stay 0/1.
     Columns that are constant in X_fit are removed.
     Returns two float32 arrays with the same columns.
     """
+    if numeric not in NUMERIC:
+        raise ValueError(f"unknown numeric transformation {numeric!r}, choose from {NUMERIC}")
     numerical = [col for col in X_fit.columns if col not in categorical]
     fit_blocks, eval_blocks = [], []
 
@@ -143,7 +150,7 @@ def preprocess(X_fit, X_eval, categorical):
         fit_num = fit_num.fillna(medians).to_numpy()
         eval_num = eval_num.fillna(medians).to_numpy()
 
-        # Drop constant columns, then standardize with X_fit statistics.
+        # Drop constant columns, then transform with X_fit statistics.
         keep = fit_num.max(axis=0) != fit_num.min(axis=0)
         fit_num, eval_num = fit_num[:, keep], eval_num[:, keep]
         mean, std = fit_num.mean(axis=0), fit_num.std(axis=0)
@@ -175,7 +182,7 @@ def compute_class_weights(y, n_classes):
     return (len(y) / (n_classes * counts)).astype(np.float32)
 
 
-def make_fold(X, y, categorical, fold, final=False, parts=None):
+def make_fold(X, y, categorical, fold, final=False, parts=None, numeric="standard"):
     """Split and preprocess already loaded data (see load_fold).
 
     If `parts` is None the parts are computed on the fly (synthetic data).
@@ -188,7 +195,7 @@ def make_fold(X, y, categorical, fold, final=False, parts=None):
     else:
         fit_idx, eval_idx = train, val
 
-    X_fit, X_eval = preprocess(X.iloc[fit_idx], X.iloc[eval_idx], categorical)
+    X_fit, X_eval = preprocess(X.iloc[fit_idx], X.iloc[eval_idx], categorical, numeric)
     n_classes = int(y.max()) + 1
 
     return FoldData(
@@ -203,13 +210,14 @@ def make_fold(X, y, categorical, fold, final=False, parts=None):
 
 
 @lru_cache(maxsize=None)
-def _cached_fold(dataset, fold, final):
+def _cached_fold(dataset, fold, final, numeric):
     """Preprocess a fold once per process (at most 4 x 5 x 2 entries)."""
     X, y, categorical = load_raw(dataset)
-    return make_fold(X, y, categorical, fold, final, parts=load_splits(dataset, y))
+    return make_fold(X, y, categorical, fold, final, parts=load_splits(dataset, y),
+                     numeric=numeric)
 
 
-def load_fold(dataset, fold, final=False):
+def load_fold(dataset, fold, final=False, numeric="standard"):
     """Return the preprocessed data of one fold.
 
     Args:
@@ -217,20 +225,23 @@ def load_fold(dataset, fold, final=False):
         fold: 0..4.
         final: False -> X_train = training set,            X_eval = validation set
                True  -> X_train = training + validation,   X_eval = test set
+        numeric: transformation of the numerical columns, one of NUMERIC.
 
     Notes:
         - Use final=True only for the final assessment.
         - Preprocessing and class weights are computed on X_train only.
         - n_features may differ between folds and between final=False/True.
         - Move the tensors to the GPU in the training code.
-        - The preprocessing runs once per (dataset, fold, final) and is then
+        - The preprocessing runs once per (dataset, fold, final, numeric) and is then
           cached. Every call returns fresh copies of the tensors, so in-place
           changes never leak into later runs. Still, call it once per fold and
           reuse the result across the grid search.
     """
     if dataset not in TASK_IDS:
         raise ValueError(f"unknown dataset {dataset!r}, choose from {DATASETS}")
-    cached = _cached_fold(dataset, fold, bool(final))
+    if numeric not in NUMERIC:
+        raise ValueError(f"unknown numeric transformation {numeric!r}, choose from {NUMERIC}")
+    cached = _cached_fold(dataset, fold, bool(final), numeric)
     return replace(
         cached,
         X_train=cached.X_train.clone(),
@@ -241,7 +252,7 @@ def load_fold(dataset, fold, final=False):
     )
 
 
-def fake_fold(dataset="credit-g", fold=0, final=False):
+def fake_fold(dataset="mfeat-factors", fold=0, final=False, numeric="standard"):
     """Random data with the same interface, to develop the training code offline.
 
     Labels are random: accuracies obtained on it are meaningless.
@@ -250,4 +261,4 @@ def fake_fold(dataset="credit-g", fold=0, final=False):
     rng = np.random.default_rng(fold)
     X = pd.DataFrame(rng.normal(size=(n, n_features)))
     y = (rng.permutation(n) % n_classes).astype(np.int64)
-    return make_fold(X, y, [], fold, final)
+    return make_fold(X, y, [], fold, final, numeric=numeric)

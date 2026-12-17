@@ -1,0 +1,23 @@
+STATEMENT ON THE USE OF AI
+==========================
+
+Tools: Claude and Gemini.
+
+
+What we used the AI for
+-----------------------
+
+- Writing the code;
+- Reviewing the code and fixing the problems we chose to fix;
+- Reading the authors' code;
+- Checking the numbers taken from the paper against its text;
+- Reviewing our experimental design and proposing options.
+
+What we did not use the AI for
+------------------------------
+
+- Choices: datasets, papers to read, grid search params, evaluation of the results;
+- Experiments: the runs of the experiments were started by us on our machines (sadly a lot of time for every run);
+- Poster: the layout, the choice of the figures and the texts are ours;
+- Conclusions: what to conclude from the results was decided by us;
+- Method: no AI or LLM is part of the models or of the experiments.
